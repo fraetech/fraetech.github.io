@@ -15,7 +15,7 @@
 //     details?: [[label, valeur]],    // bloc repliable « Détails du support »
 //     badges?: [{ kind, label }]      // kind : zb | new | add | del | mod
 //   },
-//   sections: [{ title, status?, bare?, items: Item[] }],  // status : added | deleted | modified
+//   sections: [{ title, status?, bare?, collapsible?, items: Item[] }],  // status : added | deleted | modified
 //   extras?: Item[],                  // après le bloc de contenu
 //   azimuths?: [{ angle, state }]     // diagramme dans le popup (voir azimuth.js)
 // }
@@ -138,6 +138,12 @@ function renderSection(s) {
   const body = renderItems(s.items);
   if (!body) return '';
   if (s.bare) return body;
+  if (s.collapsible) {
+    return `<details class="${cx('action-groupe', 'popup-action', s.status)}">
+      <summary class="action-titre">${esc(s.title)}</summary>
+      <div>${body}</div>
+    </details>`;
+  }
   return `<div class="${cx('action-groupe', s.status)}">
       <div class="action-titre">${esc(s.title)}</div>
       <div>${body}</div>

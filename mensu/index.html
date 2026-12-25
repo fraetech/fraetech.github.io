@@ -25,7 +25,7 @@
 <div id="map"></div>
 
 <!-- Bouton filtres -->
-<button id="btn-filtres" onclick="toggleFiltres()">
+<button id="btn-filtres" type="button" aria-expanded="false" aria-controls="panel-filtres">
   ⚙ Filtres <span class="count-badge">0</span>
 </button>
 
@@ -40,10 +40,29 @@
 
   <div class="filter-group">
     <div class="filter-group-title">Système / Technologie</div>
-    <div id="filter-sys" style="max-height:200px;overflow-y:auto"></div>
+    <div class="filter-modes" role="radiogroup" aria-label="Mode de filtrage">
+      <label><input type="radio" name="filterMode" value="any" checked> Au moins un</label>
+      <label><input type="radio" name="filterMode" value="exclusive"> Exclusif</label>
+    </div>
+    <div id="group-any">
+      <button id="btn-sys-toggle" type="button">Tout décocher</button>
+      <div id="filter-sys" class="filter-sys-list"></div>
+    </div>
+    <div id="group-exclusive" hidden>
+      <div class="filter-modes" role="radiogroup" aria-label="Correspondance">
+        <label><input type="radio" name="matchMode" value="contains" checked> Contient tous</label>
+        <label><input type="radio" name="matchMode" value="exact"> Exactement</label>
+      </div>
+      <div id="filter-sys-exclusive" class="filter-sys-list"></div>
+    </div>
   </div>
 
-  <button id="btn-filtres-reset" onclick="resetFilters()">Réinitialiser les filtres</button>
+  <div class="filter-group">
+    <div class="filter-group-title">Affichage</div>
+    <div class="filter-row"><label><input type="checkbox" id="toggle-azimuts" checked> Azimuts</label></div>
+  </div>
+
+  <button id="btn-filtres-reset" type="button">Réinitialiser les filtres</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>

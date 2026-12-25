@@ -177,8 +177,9 @@
   flex: 0 0 86px;
 }
 
+/* Pas de `position` ici : Leaflet place les marqueurs en absolute, et cette feuille
+   est chargée après la sienne (un `relative` empilerait les icônes vers le bas). */
 .antenna-marker {
-  position: relative;
   isolation: isolate;
   width: 120px !important;
   height: 120px !important;

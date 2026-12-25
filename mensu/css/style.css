@@ -39,7 +39,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; font-
   position: fixed; top: 52px; right: 50px; z-index: 1000;
   background: white; border: 1px solid #ccc; border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 14px 16px;
-  min-width: 260px; display: none;
+  min-width: 260px; max-height: calc(100vh - 70px); overflow-y: auto; display: none;
 }
 #panel-filtres.open { display: block; }
 #panel-filtres h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin-bottom: 10px; }
@@ -68,5 +68,18 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; font-
   cursor: pointer; font-size: 12px; color: #555;
 }
 #btn-filtres-reset:hover { background: #eee; }
+
+.filter-modes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.filter-modes label { cursor: pointer; }
+.filter-sys-list { max-height: 200px; overflow-y: auto; }
+#btn-sys-toggle { font: inherit; font-size: 11px; padding: 2px 6px; margin-bottom: 4px; cursor: pointer; }
+
+/* Seule l'icône est cliquable, pas le carré de 120 px qui porte les azimuts */
+.leaflet-marker-icon.antenna-marker.leaflet-interactive { pointer-events: none; }
+
+/* Hauteur du popup bornée, blocs par action repliables */
+.popup--wide .leaflet-popup-content { max-height: min(460px, 60vh); overflow-y: auto; }
+.popup-action > summary { cursor: pointer; padding: 4px 0; }
+.popup-action > summary:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
 
 /* Les popups sont stylés par /css/popup.css (partagé avec hebdo). */

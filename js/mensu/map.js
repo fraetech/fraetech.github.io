@@ -1,18 +1,36 @@
 /* map.js — ANFR Mensu */
 import { renderPopup, POPUP_OPTIONS } from '../shared/popup.js';
-import { mensuModel } from './adapter.js';
-import { sortSys } from '../shared/config.js';
-import { techChip } from '../shared/html.js';
+import { mensuModel, mensuAzimuthStates } from './adapter.js';
+import { normalizeEntry, actionCodes } from './normalize.js';
+import { azimuthSvg } from '../shared/azimuth.js';
+import { CONFIG, operatorConfig, sortSys } from '../shared/config.js';
+import { esc, techChip } from '../shared/html.js';
 
 // ── Constantes ────────────────────────────────────────────────────────────────
-const COLORS = { add: '#27ae60', del: '#e74c3c', mod: '#f39c12' };
+const AZIMUTH_PREF = 'mensu-azimuts';
+const KIND_LABELS = { add: 'ajout', del: 'suppression', mod: 'modification' };
 
 // ── État global ───────────────────────────────────────────────────────────────
 let DIFF = null;
-let ALL_MARKERS = [];   // [{type, sys:Set, marker}]
-let map, clusters;
-let activeFilters = { types: new Set(['add','del','mod']), sys: new Set() };
+let SITES = [];   // un par (exploitant, position) : {operator, entries, types, sys, marker}
+let map, cluster;
 let allSys = new Set();
+let filters = defaultFilters();
+let showAzimuths = readAzimuthPref();
+
+function defaultFilters() {
+  return {
+    types: new Set(['add', 'del', 'mod']),
+    mode: 'any',                    // 'any' (au moins un) | 'exclusive'
+    sys: new Set(allSys),           // mode 'any' : tout coché par défaut
+    exclusiveSys: new Set(),        // mode 'exclusive' : rien de coché par défaut
+    match: 'contains',              // 'contains' | 'exact'
+  };
+}
+
+function readAzimuthPref() {
+  try { return localStorage.getItem(AZIMUTH_PREF) !== 'off'; } catch { return true; }
+}
 
 // ── Carte ─────────────────────────────────────────────────────────────────────
 function initMap() {
@@ -22,12 +40,16 @@ function initMap() {
     maxZoom: 19,
   }).addTo(map);
 
-  clusters = {
-    add: L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true }),
-    del: L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true }),
-    mod: L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true }),
-  };
-  Object.values(clusters).forEach(c => c.addTo(map));
+  cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true });
+  cluster.addTo(map);
+
+  // Un bloc déplié agrandit le popup vers le haut : on recadre la carte.
+  map.on('popupopen', ({ popup }) => {
+    const el = popup.getElement();
+    if (el.dataset.toggleBound) return;
+    el.dataset.toggleBound = '1';
+    el.addEventListener('toggle', () => popup._adjustPan?.(), true);
+  });
 }
 
 // ── Collecte des systèmes d'un item ──────────────────────────────────────────
@@ -55,11 +77,40 @@ function collectSys(type, d) {
 }
 
 // ── Création d'un marker ─────────────────────────────────────────────────────
-function makeMarker(type, d, popup) {
-  return L.circleMarker([d.lat, d.lon], {
-    radius: 7, color: '#fff', weight: 1.5,
-    fillColor: COLORS[type], fillOpacity: 0.85,
-  }).bindPopup(popup, POPUP_OPTIONS.wide);
+/** ex. byt_all.svg ; plusieurs actions différentes → byt.svg ; exploitant sans icône → misc_*.svg */
+function iconUrl(site) {
+  const codes = new Set(site.entries.flatMap(e => actionCodes(e.kind, e.d)));
+  const suffix = codes.size === 1 ? `_${[...codes][0]}` : '';
+  return `${CONFIG.baseIconUrl}${operatorConfig(site.operator).id}${suffix}.svg`;
+}
+
+function makeIcon(site) {
+  const overlay = showAzimuths
+    ? azimuthSvg(mensuAzimuthStates(site.entries), { operator: site.operator, variant: 'overlay' })
+    : '';
+  return L.divIcon({
+    className: 'antenna-marker',
+    html: `${overlay}<img src="${iconUrl(site)}" alt="" aria-hidden="true">`,
+    iconSize: [120, 120],
+    iconAnchor: [60, 60],
+    popupAnchor: [0, -24],
+  });
+}
+
+function makeMarker(site) {
+  const { d } = site.entries[0];
+  const actions = [...site.types].map(t => KIND_LABELS[t]).join(', ');
+  return L.marker([d.lat, d.lon], {
+    icon: makeIcon(site),
+    title: `${site.operator || 'Exploitant inconnu'} — ${actions}`,
+  }).bindPopup(
+    () => renderPopup(mensuModel(site.entries)),   // construit à l'ouverture seulement
+    // pas de maxHeight Leaflet : la hauteur est bornée en CSS pour suivre les blocs dépliés
+    {
+      maxWidth: POPUP_OPTIONS.wide.maxWidth, className: POPUP_OPTIONS.wide.className,
+      autoPanPaddingTopLeft: [10, 60],   // ne pas passer sous le bouton Filtres
+    }
+  );
 }
 
 // ── Chargement des données ────────────────────────────────────────────────────
@@ -76,77 +127,97 @@ async function loadDiff() {
 }
 
 // ── Filtrage ─────────────────────────────────────────────────────────────────
-function applyFilters() {
-  Object.keys(clusters).forEach(t => clusters[t].clearLayers());
+function matchesFilters({ entries, sys }) {
+  const ofType = entries.filter(e => filters.types.has(e.kind));
+  if (!ofType.length) return false;
 
-  ALL_MARKERS.forEach(({ type, sys, marker }) => {
-    if (!activeFilters.types.has(type)) return;
-    if (activeFilters.sys.size > 0) {
-      const match = [...activeFilters.sys].some(s => sys.has(s));
-      if (!match) return;
-    }
-    clusters[type].addLayer(marker);
-  });
+  if (filters.mode === 'exclusive') {
+    const wanted = [...filters.exclusiveSys];
+    if (!wanted.length) return true;
+    return wanted.every(s => sys.has(s)) && (filters.match !== 'exact' || sys.size === wanted.length);
+  }
 
-  updateFilterCount();
+  // « Au moins un » : tout coché = aucun filtre (y compris les entrées sans système)
+  if (filters.sys.size === allSys.size) return true;
+  return ofType.some(e => [...e.sys].some(s => filters.sys.has(s)));
 }
 
-function updateFilterCount() {
-  let count = 0;
-  ALL_MARKERS.forEach(({ type, sys }) => {
-    if (!activeFilters.types.has(type)) return;
-    if (activeFilters.sys.size > 0 && ![...activeFilters.sys].some(s => sys.has(s))) return;
-    count++;
-  });
-  document.querySelector('#btn-filtres .count-badge').textContent = count;
+function applyFilters() {
+  const visible = SITES.filter(matchesFilters);
+  cluster.clearLayers();
+  cluster.addLayers(visible.map(s => s.marker));
+  document.querySelector('#btn-filtres .count-badge').textContent = visible.length;
 }
 
 // ── Construction du panneau filtres ──────────────────────────────────────────
-function buildFilterPanel() {
-  const panel = document.getElementById('panel-filtres');
-
-  // Groupe types
-  const statsEl = document.getElementById('filter-types');
-  statsEl.innerHTML = [
-    ['add', `Ajouts (${DIFF.stats.add})`],
-    ['del', `Suppressions (${DIFF.stats.del})`],
-    ['mod', `Modifications (${DIFF.stats.mod})`],
-  ].map(([t, label]) => `
+function checkboxRows(container, values, checked, labelHtml, onChange) {
+  container.innerHTML = values.map((v, i) => `
     <div class="filter-row">
-      <input type="checkbox" id="ft-${t}" checked onchange="toggleType('${t}', this.checked)" />
-      <label for="ft-${t}"><span class="dot dot-${t}"></span>${label}</label>
+      <label><input type="checkbox" data-index="${i}"${checked.has(v) ? ' checked' : ''} />${labelHtml(v)}</label>
     </div>`).join('');
-
-  // Groupe systèmes
-  const sysEl = document.getElementById('filter-sys');
-  sysEl.innerHTML = sortSys([...allSys]).map(s => `
-    <div class="filter-row">
-      <input type="checkbox" id="fs-${s.replace(/\s/g,'_')}" onchange="toggleSys('${s}', this.checked)" />
-      <label for="fs-${s.replace(/\s/g,'_')}">${techChip(s)}</label>
-    </div>`).join('');
+  container.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+    onChange(values[cb.dataset.index], cb.checked);
+    syncToggleAll();
+    applyFilters();
+  }));
 }
 
-window.toggleType = (t, checked) => {
-  if (checked) activeFilters.types.add(t); else activeFilters.types.delete(t);
-  applyFilters();
-};
+function syncToggleAll() {
+  document.getElementById('btn-sys-toggle').textContent = filters.sys.size ? 'Tout décocher' : 'Tout cocher';
+}
 
-window.toggleSys = (s, checked) => {
-  if (checked) activeFilters.sys.add(s); else activeFilters.sys.delete(s);
-  applyFilters();
-};
+function renderFilterPanel() {
+  const toggle = set => (v, on) => (on ? set.add(v) : set.delete(v));
+  const systems = sortSys([...allSys]);
 
-window.resetFilters = () => {
-  activeFilters = { types: new Set(['add','del','mod']), sys: new Set() };
-  document.querySelectorAll('#panel-filtres input[type=checkbox]').forEach(cb => {
-    cb.checked = cb.id.startsWith('ft-');
+  checkboxRows(document.getElementById('filter-types'), ['add', 'del', 'mod'], filters.types,
+    t => `<span class="dot dot-${t}"></span>${{ add: 'Ajouts', del: 'Suppressions', mod: 'Modifications' }[t]} (${esc(DIFF.stats[t])})`,
+    toggle(filters.types));
+  checkboxRows(document.getElementById('filter-sys'), systems, filters.sys, techChip, toggle(filters.sys));
+  checkboxRows(document.getElementById('filter-sys-exclusive'), systems, filters.exclusiveSys, techChip, toggle(filters.exclusiveSys));
+
+  document.querySelector(`input[name="filterMode"][value="${filters.mode}"]`).checked = true;
+  document.querySelector(`input[name="matchMode"][value="${filters.match}"]`).checked = true;
+  document.getElementById('group-any').hidden = filters.mode !== 'any';
+  document.getElementById('group-exclusive').hidden = filters.mode !== 'exclusive';
+  document.getElementById('toggle-azimuts').checked = showAzimuths;
+  syncToggleAll();
+}
+
+function bindFilterPanel() {
+  const button = document.getElementById('btn-filtres');
+  button.addEventListener('click', () => {
+    const open = document.getElementById('panel-filtres').classList.toggle('open');
+    button.setAttribute('aria-expanded', String(open));
   });
-  applyFilters();
-};
 
-window.toggleFiltres = () => {
-  document.getElementById('panel-filtres').classList.toggle('open');
-};
+  document.querySelectorAll('input[name="filterMode"], input[name="matchMode"]').forEach(radio =>
+    radio.addEventListener('change', () => {
+      if (radio.name === 'filterMode') filters.mode = radio.value;
+      else filters.match = radio.value;
+      renderFilterPanel();
+      applyFilters();
+    }));
+
+  document.getElementById('btn-sys-toggle').addEventListener('click', () => {
+    if (filters.sys.size) filters.sys.clear();
+    else allSys.forEach(s => filters.sys.add(s));
+    renderFilterPanel();
+    applyFilters();
+  });
+
+  document.getElementById('toggle-azimuts').addEventListener('change', e => {
+    showAzimuths = e.target.checked;
+    try { localStorage.setItem(AZIMUTH_PREF, showAzimuths ? 'on' : 'off'); } catch {}
+    SITES.forEach(site => site.marker.setIcon(makeIcon(site)));
+  });
+
+  document.getElementById('btn-filtres-reset').addEventListener('click', () => {
+    filters = defaultFilters();
+    renderFilterPanel();
+    applyFilters();
+  });
+}
 
 // ── Légende ───────────────────────────────────────────────────────────────────
 function addLegend() {
@@ -183,23 +254,31 @@ async function init() {
 
   loading.querySelector('p').textContent = 'Construction des marqueurs…';
 
-  const add = (type, d) => {
+  const sites = new Map();
+  ['add', 'del', 'mod'].forEach(kind => {
+    DIFF[kind] = (DIFF[kind] || []).map(d => normalizeEntry(kind, d)).filter(Boolean);
+    DIFF.stats[kind] = DIFF[kind].length;   // compteurs après nettoyage
+  });
+  ['add', 'del', 'mod'].forEach(kind => DIFF[kind].forEach(d => {
     if (d.lat == null || d.lon == null) return;
-    const sys = collectSys(type, d);
-    sys.forEach(s => allSys.add(s));
-    const popup = () => renderPopup(mensuModel(type, d));   // construit à l'ouverture seulement
-    const marker = makeMarker(type, d, popup);
-    clusters[type].addLayer(marker);
-    ALL_MARKERS.push({ type, sys, marker });
-  };
+    const operator = d.exp || d.exploitant || '';
+    const key = `${d.lat},${d.lon},${operator}`;
+    if (!sites.has(key)) sites.set(key, { operator, entries: [], types: new Set(), sys: new Set() });
+    const site = sites.get(key);
+    const sys = collectSys(kind, d);
+    sys.forEach(s => { site.sys.add(s); allSys.add(s); });
+    site.types.add(kind);
+    site.entries.push({ kind, d, sys });
+  }));
 
-  (DIFF.add || []).forEach(d => add('add', d));
-  (DIFF.del || []).forEach(d => add('del', d));
-  (DIFF.mod || []).forEach(d => add('mod', d));
+  SITES = [...sites.values()];
+  SITES.forEach(site => { site.marker = makeMarker(site); });
 
-  buildFilterPanel();
+  filters = defaultFilters();
+  renderFilterPanel();
+  bindFilterPanel();
   addLegend();
-  updateFilterCount();
+  applyFilters();
 
   loading.classList.add('hidden');
 }

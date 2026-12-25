@@ -62,7 +62,9 @@ function colorFor(state, operatorColor) {
 }
 
 /**
- * @param {{angle:number,state:string}[]} states
+ * @param {{angle:number|null,state:string,shape?:'sector'|'beam'|'omni'}[]} states
+ *   shape 'omni' (angle null) : cercle complet, en pointillés si supprimé
+ *   shape 'beam' (faisceau étroit, ex. parabole FH) : flèche seule, sans secteur
  * @param {{operator?:string, variant?:'overlay'|'diagram'}} opts
  *   overlay : posé sous l'icône du marqueur (décoratif, avec flèches et libellés)
  *   diagram : dans le popup (role=img, légende textuelle fournie à part)
@@ -78,14 +80,21 @@ export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
   const f = n => n.toFixed(1);
   const sectors = [], arrows = [], labels = [];
 
-  states.forEach(({ angle, state }) => {
+  const labelled = new Set();
+  states.forEach(({ angle, state, shape }) => {
     const color = colorFor(state, opColor);
+    if (shape === 'omni') {
+      const dash = state === 'removed' ? ' stroke-dasharray="4 3"' : '';
+      sectors.push(`<circle class="azimut-secteur" cx="${c}" cy="${c}" r="34" fill="${color}" stroke="${color}"${dash}/>`);
+      return;
+    }
     const [sx, sy] = pt(angle - 60, r), [ex, ey] = pt(angle + 60, r);
-    sectors.push(`<path class="azimut-secteur" d="M ${c} ${c} L ${f(sx)} ${f(sy)} A ${r} ${r} 0 0 1 ${f(ex)} ${f(ey)} Z" fill="${color}" stroke="${color}"/>`);
+    if (shape !== 'beam') sectors.push(`<path class="azimut-secteur" d="M ${c} ${c} L ${f(sx)} ${f(sy)} A ${r} ${r} 0 0 1 ${f(ex)} ${f(ey)} Z" fill="${color}" stroke="${color}"/>`);
     const [x, y] = pt(angle, r + 9);
     const [lx, ly] = pt(angle - 7, r + 1), [rx, ry] = pt(angle + 7, r + 1);
     arrows.push(`<line class="azimut-fleche" x1="${c}" y1="${c}" x2="${f(x)}" y2="${f(y)}" stroke="${color}"/><polygon class="azimut-pointe" points="${f(x)},${f(y)} ${f(lx)},${f(ly)} ${f(rx)},${f(ry)}" fill="${color}"/>`);
-    if (variant === 'overlay') {
+    if (variant === 'overlay' && !labelled.has(angle)) {
+      labelled.add(angle);
       const [tx, ty] = pt(angle, r + 19);
       labels.push(`<text class="azimut-label" x="${f(tx)}" y="${f(ty)}" fill="${color}">${angle}°</text>`);
     }

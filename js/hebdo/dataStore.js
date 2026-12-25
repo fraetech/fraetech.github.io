@@ -1,7 +1,7 @@
 // dataStore.js
 import { Utils } from './utils.js';
 import { PopupGenerator } from './popupGenerator.js';
-import { CONFIG } from './config.js';
+import { CONFIG } from '../shared/config.js';
 
 // DataStore holds supports and indexes
 export class DataStore {
@@ -207,14 +207,18 @@ export class DataStore {
           if (isNaN(lat) || isNaN(lon)) continue;
 
           const opConfig = CONFIG.operators[firstRow.operateur] || CONFIG.operators['MISC'];
-          const actionId = supportRows.length > 1 ? '' : `_${firstRow.action?.toLowerCase?.() || ''}`;
+          const actionId = supportRows.length > 1 || firstRow.action === 'CHZ'
+            ? ''
+            : `_${firstRow.action?.toLowerCase?.() || ''}`;
           const iconUrl = `${CONFIG.baseIconUrl}${opConfig.id}${actionId}.svg`;
 
-          const icon = L.icon({
-            iconUrl,
-            iconSize: [48,48],
-            iconAnchor: [24,48],
-            popupAnchor: [0,-40]
+          const azimuthOverlay = PopupGenerator.generateAzimuthOverlay(supportRows);
+          const icon = L.divIcon({
+            className: 'antenna-marker',
+            html: `${azimuthOverlay}<img src="${iconUrl}" alt="" aria-hidden="true">`,
+            iconSize: [120, 120],
+            iconAnchor: [60, 60],
+            popupAnchor: [0, -60]
           });
 
           const marker = L.marker([lat, lon], { icon, title: firstRow.operateur });

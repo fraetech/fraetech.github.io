@@ -1,6 +1,20 @@
 # FRAETECH.GITHUB.IO
 Vous trouverez sur [ce site](https://fraetech.github.io/) chaque semaine plusieurs cartes répertoriant toutes les modifications des antennes-relais déclarées par les opérateurs de téléphonie mobile auprès de l’Agence Nationale des Fréquences (ANFR), en France.
 
+## Structure du dépôt
+```
+/                     hebdo (page par défaut) : index.html, historique.html, …
+├── css/              styles.css (page hebdo) · popup.css (popup + azimuts, partagé hebdo/mensu)
+├── js/
+│   ├── shared/       code commun : config.js (opérateurs, libellés), html.js, azimuth.js, popup.js (rendu du popup)
+│   ├── hebdo/        app.js, dataStore.js, … + adapter.js (CSV hebdo → modèle de popup)
+│   └── mensu/        map.js + adapter.js (diff.json mensuel → modèle de popup)
+├── mensu/            page mensuelle : index.html, css/style.css, diff.json
+├── icons/  files/    ressources et données (hebdo)
+```
+Le popup est rendu par `js/shared/popup.js` à partir d'un « modèle » décrit en tête de ce fichier ;
+chaque projet n'a qu'un adaptateur à maintenir.
+
 ## Description
 Sur la carte, toutes les technologies sont représentées (de la 2G à la 5G) ainsi que tous les opérateurs, en fonction des modifications déclarées chaque semaine.
 

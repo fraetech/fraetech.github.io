@@ -5,6 +5,7 @@ import { normalizeEntry, actionCodes } from './normalize.js';
 import { azimuthSvg } from '../shared/azimuth.js';
 import { CONFIG, operatorConfig, sortSys } from '../shared/config.js';
 import { esc, techChip } from '../shared/html.js';
+import { showNotification, copyToClipboard } from '../core/notifications.js';
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 const AZIMUTH_PREF = 'mensu-azimuts';
@@ -104,13 +105,38 @@ function makeMarker(site) {
     icon: makeIcon(site),
     title: `${site.operator || 'Exploitant inconnu'} — ${actions}`,
   }).bindPopup(
-    () => renderPopup(mensuModel(site.entries)),   // construit à l'ouverture seulement
+    () => renderPopup(mensuModel(site.entries), { share: true }),   // construit à l'ouverture seulement
     // pas de maxHeight Leaflet : la hauteur est bornée en CSS pour suivre les blocs dépliés
     {
       maxWidth: POPUP_OPTIONS.wide.maxWidth, className: POPUP_OPTIONS.wide.className,
       autoPanPaddingTopLeft: [10, 60],   // ne pas passer sous le bouton Filtres
     }
   );
+}
+
+// ── Partage d'un support (?sup=…&op=…) ───────────────────────────────────────
+window.shareLocation = (supportId, operator) => {
+  const url = new URL(location.href);       // conserve ?diff= s'il est présent
+  url.searchParams.set('sup', supportId);
+  url.searchParams.set('op', operator);
+  copyToClipboard(url.toString());
+};
+
+function openSharedSupport() {
+  const params = new URLSearchParams(location.search);
+  const supportId = params.get('sup');
+  if (!supportId) return;
+  const site = SITES.find(s => s.operator === (params.get('op') || '')
+    && s.entries.some(({ d }) => d.sup === supportId));
+  if (!site) {
+    showNotification('Support introuvable dans cette mise à jour', 'error');
+    return;
+  }
+  // chunkedLoading : le marqueur peut ne pas être encore dans le cluster
+  const show = () => (site.marker.__parent
+    ? cluster.zoomToShowLayer(site.marker, () => site.marker.openPopup())
+    : setTimeout(show, 100));
+  show();
 }
 
 // ── Chargement des données ────────────────────────────────────────────────────
@@ -255,9 +281,11 @@ async function init() {
   loading.querySelector('p').textContent = 'Construction des marqueurs…';
 
   const sites = new Map();
+  if (DIFF.format !== 2) {
+    console.warn('diff.json à l’ancien format : à régénérer avec anfr_mensu/compare.py.');
+  }
   ['add', 'del', 'mod'].forEach(kind => {
-    DIFF[kind] = (DIFF[kind] || []).map(d => normalizeEntry(kind, d)).filter(Boolean);
-    DIFF.stats[kind] = DIFF[kind].length;   // compteurs après nettoyage
+    DIFF[kind] = (DIFF[kind] || []).map(d => normalizeEntry(kind, d));
   });
   ['add', 'del', 'mod'].forEach(kind => DIFF[kind].forEach(d => {
     if (d.lat == null || d.lon == null) return;
@@ -281,6 +309,7 @@ async function init() {
   applyFilters();
 
   loading.classList.add('hidden');
+  openSharedSupport();
 }
 
 init();

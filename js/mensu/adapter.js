@@ -14,7 +14,7 @@ const FIELD_LABELS = {
   nat: 'Nature', haut: 'Hauteur (m)', prop: 'Propriétaire', exp: 'Exploitant',
   lieu: 'Lieu', adr: 'Adresse', cp: 'Code postal', insee: 'INSEE',
   dt_impl: 'Date implantation', dt_mod: 'Date modification', dt_svc: 'Date service',
-  lat: 'Latitude', lon: 'Longitude',
+  lat: 'Latitude', lon: 'Longitude', sup: 'Identifiant support',
   type: 'Type antenne', dim: 'Dimension (m)', ray: 'Rayon', az: 'Azimut (°)', alt: 'Altitude bas (m)',
   sys: 'Système',
 };
@@ -243,7 +243,7 @@ export function mensuModel(entries) {
     support: {
       idLabel: 'Station n°',
       id: stations.length > 1 ? `${d.sta} (+${stations.length - 1})` : d.sta,
-      // supportId : absent du diff mensuel (STA_NM_ANFR ≠ SUP_ID) → pas de carte-fh ni de partage
+      supportId: d.sup,   // active Carte-FH et le partage
       operator,
       address: [d.adr || d.adresse, d.lieu && `(${d.lieu})`, d.cp || d.code_postal].filter(Boolean).join(' ') || 'Adresse non renseignée',
       lat: d.lat, lon: d.lon,

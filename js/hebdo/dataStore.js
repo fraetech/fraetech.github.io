@@ -30,6 +30,27 @@ export class DataStore {
     this.advancedMatchMode = 'contains';
     this.activeAdvancedPairs = new Set();
     this.filterValues.techFreqPairs = new Set();
+    this.azimuthsEnabled = true;
+  }
+
+  createMarkerIcon(supportRows, iconUrl) {
+    const azimuthOverlay = this.azimuthsEnabled
+      ? PopupGenerator.generateAzimuthOverlay(supportRows)
+      : '';
+    return L.divIcon({
+      className: 'antenna-marker',
+      html: `${azimuthOverlay}<img src="${iconUrl}" alt="" aria-hidden="true">`,
+      iconSize: [120, 120],
+      iconAnchor: [60, 60],
+      popupAnchor: [0, -60]
+    });
+  }
+
+  setAzimuthsEnabled(enabled) {
+    this.azimuthsEnabled = enabled;
+    this.supports.forEach(({ marker, data, iconUrl }) => {
+      marker.setIcon(this.createMarkerIcon(data, iconUrl));
+    });
   }
 
   createMarkerIcon(supportRows, iconUrl) {

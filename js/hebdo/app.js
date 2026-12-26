@@ -41,7 +41,7 @@ async function loadLeafletAndCluster() {
       Utils.loadCss(clusterDefaultCss)
     ]);
   } catch (e) {
-    console.warn('CDN CSS failed, continuing (expect local CSS fallback if provided).', e);
+    console.warn('Local Leaflet CSS failed.', e);
   }
 
   // Now load Leaflet and MarkerCluster JS sequentially
@@ -271,6 +271,25 @@ function createMapControls(map, dataStore, searchManager, filterManager) {
         });
 
         updateToggleButton();
+      }
+
+      const toggleAzimuthsBtn = document.getElementById('toggleAzimuths');
+      if (toggleAzimuthsBtn) {
+        const updateAzimuthsButton = () => {
+          toggleAzimuthsBtn.setAttribute('aria-pressed', String(!dataStore.azimuthsEnabled));
+          toggleAzimuthsBtn.textContent = dataStore.azimuthsEnabled
+            ? 'Désactiver azimuts'
+            : 'Activer azimuts';
+        };
+
+        updateAzimuthsButton();
+        toggleAzimuthsBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const enabled = !dataStore.azimuthsEnabled;
+          dataStore.setAzimuthsEnabled(enabled);
+          saveAzimuthsPreference(enabled);
+          updateAzimuthsButton();
+        });
       }
 
       // Hide search on clicking outside

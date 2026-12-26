@@ -1,5 +1,5 @@
 // app.js
-import { CONFIG } from './config.js';
+import { CONFIG } from '../shared/config.js';
 import { Utils } from './utils.js';
 import { MapManager } from './mapManager.js';
 import { DataStore } from './dataStore.js';
@@ -28,12 +28,12 @@ function saveAzimuthsPreference(enabled) {
   }
 }
 
+// Small helper to load Leaflet and MarkerCluster (with fallback local paths if needed)
 async function loadLeafletAndCluster() {
   // load CSS for leaflet & markercluster first (non-blocking)
-  const leafletCss = 'css/leaflet/leaflet_v1.94.css';
-  const clusterCss = 'css/leaflet/MarkerCluster_v1.5.3.css';
-  const clusterDefaultCss = 'css/leaflet/MarkerCluster.Default_v1.5.3.css';
-
+  const leafletCss = '/css/leaflet/leaflet_v1.94.css';
+  const clusterCss = '/css/leaflet/MarkerCluster_v1.5.3.css';
+  const clusterDefaultCss = '/css/leaflet/MarkerCluster.Default_v1.5.3.css';
   try {
     await Promise.all([
       Utils.loadCss(leafletCss),
@@ -46,8 +46,8 @@ async function loadLeafletAndCluster() {
 
   // Now load Leaflet and MarkerCluster JS sequentially
   try {
-    await Utils.loadScript('js/leaflet/leaflet_v1.94.js');
-    await Utils.loadScript('js/leaflet/leaflet.markercluster_v1.5.3.js');
+    await Utils.loadScript('/js/leaflet/leaflet_v1.94.js');
+    await Utils.loadScript('/js/leaflet/leaflet.markercluster_v1.5.3.js');
   } catch (err) {
     console.error('Leaflet load failed:', err);
     throw err;
@@ -118,6 +118,22 @@ function createMapControls(map, dataStore, searchManager, filterManager) {
               <div class="filter-category-header">Sites Neufs</div>
               <div class="filter-group" id="newSiteFilter"></div>
             </div>`;
+
+      const toggleAzimuthsBtn = div.querySelector('#toggleAzimuths');
+      const updateAzimuthsButton = () => {
+        toggleAzimuthsBtn.setAttribute('aria-pressed', String(!dataStore.azimuthsEnabled));
+        toggleAzimuthsBtn.textContent = dataStore.azimuthsEnabled
+          ? 'Désactiver azimuts'
+          : 'Activer azimuts';
+      };
+      updateAzimuthsButton();
+      toggleAzimuthsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const enabled = !dataStore.azimuthsEnabled;
+        dataStore.setAzimuthsEnabled(enabled);
+        saveAzimuthsPreference(enabled);
+        updateAzimuthsButton();
+      });
       
       L.DomEvent.disableScrollPropagation(div);
       L.DomEvent.disableClickPropagation(div);
@@ -565,11 +581,6 @@ function showNotification(message, type = 'info') {
 }
 
 async function main() {
-  // Hide message close behavior
-  document.getElementById('closeButton')?.addEventListener('click', () => {
-    document.getElementById('message').style.display = 'none';
-  });
-
   // Load Leaflet & cluster (CSS + JS)
   await loadLeafletAndCluster();
 
@@ -597,7 +608,6 @@ async function main() {
   // Filtre opérateur via ?ope=op1&ope=op2
   const initParams = new URLSearchParams(window.location.search);
   const opeParams = initParams.getAll('ope');
-
   if (opeParams.length > 0) {
     const operators = opeParams.map(op => op.trim().toUpperCase());
     filterManager.applyOperatorFilter(operators);

@@ -1,13 +1,14 @@
 // dataStore.js
 import { Utils } from './utils.js';
 import { PopupGenerator } from './popupGenerator.js';
-import { CONFIG } from './config.js';
+import { CONFIG } from '../shared/config.js';
 
 // DataStore holds supports and indexes
 export class DataStore {
   constructor(mapManager) {
     this.supportsById = new Map();
     this.mapManager = mapManager;
+    this.azimuthsEnabled = true;
     this.supports = new Map(); // key -> { marker, data, coords }
     this.searchIndex = new Map(); // support/address => Map(key -> [entries])
     this.filterValues = {
@@ -30,6 +31,26 @@ export class DataStore {
     this.activeAdvancedPairs = new Set();
     this.filterValues.techFreqPairs = new Set();
     this.azimuthsEnabled = true;
+  }
+
+  createMarkerIcon(supportRows, iconUrl) {
+    const azimuthOverlay = this.azimuthsEnabled
+      ? PopupGenerator.generateAzimuthOverlay(supportRows)
+      : '';
+    return L.divIcon({
+      className: 'antenna-marker',
+      html: `${azimuthOverlay}<img src="${iconUrl}" alt="" aria-hidden="true">`,
+      iconSize: [120, 120],
+      iconAnchor: [60, 60],
+      popupAnchor: [0, -60]
+    });
+  }
+
+  setAzimuthsEnabled(enabled) {
+    this.azimuthsEnabled = enabled;
+    this.supports.forEach(({ marker, data, iconUrl }) => {
+      marker.setIcon(this.createMarkerIcon(data, iconUrl));
+    });
   }
 
   createMarkerIcon(supportRows, iconUrl) {
@@ -233,10 +254,8 @@ export class DataStore {
             : `_${firstRow.action?.toLowerCase?.() || ''}`;
           const iconUrl = `${CONFIG.baseIconUrl}${opConfig.id}${actionId}.svg`;
 
-          const marker = L.marker([lat, lon], {
-            icon: this.createMarkerIcon(supportRows, iconUrl),
-            title: firstRow.operateur
-          });
+          const icon = this.createMarkerIcon(supportRows, iconUrl);
+          const marker = L.marker([lat, lon], { icon, title: firstRow.operateur });
           marker.bindPopup(PopupGenerator.generate(supportRows, lat, lon), { maxWidth: 320 });
           const storeObj = { marker, data: supportRows, coords: { lat, lon }, iconUrl };
 

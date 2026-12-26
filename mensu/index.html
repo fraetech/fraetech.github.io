@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Carte des modifications mensuelles des installations radioélectriques en France à partir des données ANFR." />
+  <meta name="theme-color" content="#2c3e50" />
+  <title>ANFR Mensu — Diff mensuel</title>
+
+  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin />
+  <link rel="preload" href="../css/googlefont/css2.css" as="style" />
+  <link rel="stylesheet" href="../css/googlefont/css2.css" />
+  <link rel="stylesheet" href="../css/leaflet/leaflet_v1.94.css" />
+  <link rel="stylesheet" href="../css/leaflet/MarkerCluster_v1.5.3.css" />
+  <link rel="stylesheet" href="../css/leaflet/MarkerCluster.Default_v1.5.3.css" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="../css/popup.css" />
+  <link rel="stylesheet" href="../css/app-shell.css" />
+</head>
+<body>
+
+<div id="message" aria-live="polite">
+  <button id="closeButton" aria-label="Fermer">×</button>
+  <h4><strong id="message-status">Chargement… (peut prendre du temps sur les grosses MAJs)</strong></h4>
+  <p>
+    Vous pouvez filtrer les supports à afficher à l'aide du bouton "Filtres" (en haut à droite).<br>
+    Questions, remarques et suggestions :<br>
+    <a href="https://github.com/fraetech/fraetech.github.io" target="_blank" rel="noopener">GitHub</a><br>
+    L'historique (sur un an) des mises à jour : <br>
+    <a href="historique" target="_self">Historique des mises à jour mensuelles</a><br>
+    <script src="../js/version.js"></script>
+    <b>Source :</b>
+    <a href="https://www.data.gouv.fr/datasets/donnees-sur-les-reseaux-mobiles" target="_blank" rel="noopener">data.gouv.fr</a>
+    | <small id="app-version"></small>
+    | <a href="../mentions-legales" target="_self">Mentions légales</a>
+  </p>
+</div>
+
+<!-- Carte -->
+<div id="map"></div>
+<nav class="mode-nav" aria-label="Mode de consultation">
+  <a href="../">Hebdo</a>
+  <a href="./" aria-current="page">Mensu</a>
+</nav>
+
+<!-- Légende des modifications -->
+<div id="legend-control" class="legend-control">
+  <button id="legend-toggle" class="legend-toggle-btn" type="button" aria-expanded="false" aria-controls="legend-content" title="Légende des modifications">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+      <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+    </svg>
+    Légende
+  </button>
+  <div id="legend-content" class="legend-content">
+    <div class="legend-title">Actions représentées</div>
+    <div class="legend-items">
+      <div class="legend-item"><img src="../icons/mensu/act.svg" alt="ACT"><span>Activation</span></div>
+      <div class="legend-item"><img src="../icons/mensu/ajo.svg" alt="AJO"><span>Ajout de station</span></div>
+      <div class="legend-item"><img src="../icons/mensu/sup.svg" alt="SUP"><span>Suppression de station</span></div>
+      <div class="legend-item"><img src="../icons/mensu/aja.svg" alt="AJA"><span>Antenne ajoutée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/sua.svg" alt="SUA"><span>Antenne supprimée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/aje.svg" alt="AJE"><span>Émetteur ajouté</span></div>
+      <div class="legend-item"><img src="../icons/mensu/sue.svg" alt="SUE"><span>Émetteur supprimé</span></div>
+      <div class="legend-item"><img src="../icons/mensu/ajb.svg" alt="AJB"><span>Bande ajoutée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/sub.svg" alt="SUB"><span>Bande supprimée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chz.svg" alt="CHZ"><span>Azimut modifié</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chy.svg" alt="CHY"><span>Type d'antenne modifié</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chx.svg" alt="CHX"><span>Dimensions d'antenne modifiées</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chs.svg" alt="CHS"><span>Système modifié</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chh.svg" alt="CHH"><span>Hauteur modifiée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chp.svg" alt="CHP"><span>Propriétaire modifié</span></div>
+      <div class="legend-item"><img src="../icons/mensu/cha.svg" alt="CHA"><span>Adresse modifiée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chn.svg" alt="CHN"><span>Nature modifiée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/chd.svg" alt="CHD"><span>Date de service modifiée</span></div>
+      <div class="legend-item"><img src="../icons/mensu/misc.svg" alt="MISC"><span>Autre modification</span></div>
+      <div class="legend-item"><span>La couleur de l'icône du marqueur varie selon l'exploitant.</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bouton filtres -->
+<button id="btn-filtres" class="map-filter-button" type="button" aria-expanded="false" aria-controls="panel-filtres">
+  Filtres
+</button>
+
+<!-- Panneau filtres -->
+<div id="panel-filtres">
+  <h3>Filtres</h3>
+
+  <div class="filter-group">
+    <div class="filter-group-title">Type d'action</div>
+    <div id="filter-types"></div>
+  </div>
+
+  <div class="filter-group">
+    <div class="filter-group-title">Système / Technologie</div>
+    <div class="filter-modes" role="radiogroup" aria-label="Mode de filtrage">
+      <label><input type="radio" name="filterMode" value="any" checked> Au moins un</label>
+      <label><input type="radio" name="filterMode" value="exclusive"> Exclusif</label>
+    </div>
+    <div id="group-any">
+      <button id="btn-sys-toggle" type="button">Tout décocher</button>
+      <div id="filter-sys" class="filter-sys-list"></div>
+    </div>
+    <div id="group-exclusive" hidden>
+      <div class="filter-modes" role="radiogroup" aria-label="Correspondance">
+        <label><input type="radio" name="matchMode" value="contains" checked> Contient tous</label>
+        <label><input type="radio" name="matchMode" value="exact"> Exactement</label>
+      </div>
+      <div id="filter-sys-exclusive" class="filter-sys-list"></div>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <div class="filter-group-title">Affichage</div>
+    <div class="filter-row"><label><input type="checkbox" id="toggle-azimuts" checked> Azimuts</label></div>
+  </div>
+
+  <button id="btn-filtres-reset" type="button">Réinitialiser les filtres</button>
+</div>
+
+<script>
+  document.getElementById('app-version').textContent = `v${self.APP_VERSION}`;
+</script>
+<script src="../js/leaflet/leaflet_v1.94.js"></script>
+<script src="../js/leaflet/leaflet.markercluster_v1.5.3.js"></script>
+<script type="module" src="../js/mensu/map.js"></script>
+<script type="module" src="../js/shared/serviceWorker.js"></script>
+<script type="module" src="../js/shared/appShell.js"></script>
+</body>
+</html>

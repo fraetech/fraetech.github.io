@@ -1,0 +1,56 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; font-size: 13px; }
+
+/* ── Carte plein écran ── */
+#map { height: 100vh; }
+
+/* ── Panneau filtres ── */
+#panel-filtres {
+  position: fixed; top: 48px; right: 10px; z-index: 1000;
+  background: white; border: 1px solid #ccc; border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 14px 16px;
+  min-width: 260px; max-height: calc(100vh - 70px); overflow-y: auto; display: none;
+}
+#panel-filtres.open { display: block; }
+#panel-filtres h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin-bottom: 10px; }
+
+.filter-group { margin-bottom: 12px; }
+.filter-group-title { font-size: 11px; font-weight: 700; color: #444; margin-bottom: 6px; text-transform: uppercase; }
+
+.filter-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.filter-row input[type=checkbox] { cursor: pointer; }
+.filter-row label { cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.dot-add { background: #27ae60; }
+.dot-del { background: #e74c3c; }
+.dot-mod { background: #f39c12; }
+
+.sys-chip {
+  display: inline-block; padding: 1px 7px; border-radius: 10px;
+  font-size: 11px; background: #e8f0fe; color: #1a56db;
+  font-weight: 600; letter-spacing: .02em;
+}
+
+#btn-filtres-reset {
+  margin-top: 8px; width: 100%; padding: 5px;
+  background: #f5f5f5; border: 1px solid #ccc; border-radius: 4px;
+  cursor: pointer; font-size: 12px; color: #555;
+}
+#btn-filtres-reset:hover { background: #eee; }
+
+.filter-modes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.filter-modes label { cursor: pointer; }
+.filter-sys-list { max-height: 200px; overflow-y: auto; }
+#btn-sys-toggle { font: inherit; font-size: 11px; padding: 2px 6px; margin-bottom: 4px; cursor: pointer; }
+
+/* Seule l'icône est cliquable, pas le carré de 120 px qui porte les azimuts */
+.leaflet-marker-icon.antenna-marker.leaflet-interactive { pointer-events: none; }
+
+/* Hauteur du popup bornée, blocs par action repliables */
+.popup--wide .leaflet-popup-content { max-height: min(460px, 60vh); overflow-y: auto; }
+.popup-action > summary { cursor: pointer; padding: 4px 0; }
+.popup-action > summary:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+
+/* Les popups sont stylés par /css/popup.css (partagé avec hebdo). */

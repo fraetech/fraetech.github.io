@@ -1,0 +1,634 @@
+/* popup.css — tout ce qui concerne le popup (hebdo + mensu) et les secteurs d'azimut.
+   Partie 1 : règles historiques extraites de styles.css (inchangées).
+   Partie 2 : règles du popup commun (variables --pp-* à redéfinir pour la charte). */
+
+/* ══ Partie 1 — enveloppe du popup, icônes, azimuts ══ */
+.leaflet-popup-content {
+  text-align: center;
+  margin: 0 !important; /* Supprimer la marge par défaut de Leaflet */
+  padding: 0 !important; /* Supprimer le padding par défaut */
+  width: auto !important; /* Laisser la largeur s'adapter au contenu */
+  max-width: 280px; /* Limiter la largeur maximale */
+}
+
+/* 2. S'assurer que le wrapper du popup ne déborde pas */
+.leaflet-popup-content-wrapper {
+  padding: 0 !important; /* Supprimer le padding par défaut de Leaflet */
+  margin: 0 !important;
+  background: none !important; /* Laisser le background à popup-operator-bg */
+  border-radius: 6px !important;
+  overflow: hidden;
+}
+
+.leaflet-popup-close-button {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-radius: 50% !important;
+  width: 22px !important; /* Légèrement plus petite */
+  height: 22px !important;
+  line-height: 20px !important;
+  text-align: center !important;
+  color: #333 !important;
+  font-weight: bold !important;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2) !important;
+  border: 1px solid #ccc !important;
+  top: 17px !important; /* Ajusté pour le nouveau bandeau plus petit */
+  right: 10px !important; /* Légèrement plus proche du bord */
+  transform: translateY(-50%) !important;
+  z-index: 1001 !important;
+  font-size: 14px !important; /* Taille de police légèrement réduite */
+}
+
+.leaflet-popup-close-button:hover {
+  background-color: rgba(255, 255, 255, 1) !important;
+  color: #000 !important;
+}
+
+.bandeau {
+  margin: 0;
+  padding: 6px 12px;
+  text-align: center;
+  border-radius: 6px 6px 0 0;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.titre, .contenu {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.icone-container {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 0;
+  width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+.bandeau a {
+  text-decoration: none;
+  font-weight: bold;
+  color: #FFFFFF !important;
+}
+
+.bandeau a:hover {
+  text-decoration: underline;
+}
+
+/* Espacement entre les icônes et le contenu */
+.icone-container + .titre {
+  margin-top: 15px;
+}
+
+.icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background-color: rgba(245, 245, 245, 0.9);
+  padding: 3px;
+  transition: all 0.2s ease;
+}
+
+.icone img {
+  max-width: 30px; /* Ajusté proportionnellement */
+  max-height: 30px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.icone:hover {
+  background-color: rgba(224, 224, 224, 0.9);
+  transform: scale(1.05);
+}
+
+.titre {
+  margin: 6px 0; /* Réduit de 8px à 6px */
+  background-color: rgba(255, 255, 255, 0.9);
+  padding: 4px 8px; /* Réduit de 6px 10px à 4px 8px */
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 14px; /* Légère réduction de la taille de police si nécessaire */
+}
+
+.contenu {
+  margin: 6px 0; /* Réduit de 8px à 6px */
+  text-align: left;
+  background-color: rgba(255, 255, 255, 0.9);
+  padding: 8px; /* Réduit de 10px à 8px */
+  border-radius: 4px;
+}
+
+.action-groupe {
+  margin-bottom: 6px; /* Réduit de 8px à 6px */
+}
+
+.action-groupe:last-child {
+  margin-bottom: 0; /* Supprimer la marge du dernier élément */
+}
+
+.action-titre {
+  font-weight: bold;
+  margin-bottom: 2px; /* Réduit de 4px à 2px */
+  font-size: 13px; /* Légère réduction */
+}
+
+.azimut-actions {
+  margin: 6px 0;
+  padding: 8px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 4px;
+}
+
+.azimut-bloc + .azimut-bloc {
+  margin-top: 8px;
+}
+
+.azimut-titre {
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.azimut-techno {
+  color: #555;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.azimut-rendu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.azimut-diagramme {
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+}
+
+/* Pas de `position` ici : Leaflet place les marqueurs en absolute, et cette feuille
+   est chargée après la sienne (un `relative` empilerait les icônes vers le bas). */
+.antenna-marker {
+  isolation: isolate;
+  width: 120px !important;
+  height: 120px !important;
+  pointer-events: none;
+  background: transparent;
+  border: 0;
+}
+
+.antenna-marker img {
+  position: absolute;
+  z-index: 10 !important;
+  left: 36px;
+  top: 36px;
+  width: 48px;
+  height: 48px;
+  pointer-events: auto;
+}
+
+.azimut-overlay {
+  position: absolute;
+  z-index: 0 !important;
+  inset: 0;
+  width: 120px;
+  height: 120px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.azimut-cercle {
+  fill: transparent;
+  stroke: #718096;
+  stroke-width: 1.5;
+}
+
+.azimut-secteur {
+  fill-opacity: 0.2;
+  stroke-opacity: 0.75;
+  stroke-width: 1.3;
+}
+
+.azimut-fleche {
+  stroke-width: 2.2;
+}
+
+.azimut-label {
+  font-size: 10px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.azimut-centre {
+  fill: #333;
+}
+
+.azimut-valeurs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.azimut-legende {
+  white-space: nowrap;
+}
+
+.azimut-legende i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+}
+
+.azimut-changement {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #555;
+}
+
+.azimut-change-details {
+  margin: 6px 0;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 4px;
+}
+
+.azimut-change-heading {
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.azimut-change-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.azimut-arrow {
+  color: #555;
+  font-size: 16px;
+}
+
+.azimut-change-note {
+  flex-basis: 100%;
+  color: #666;
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.azimut-change-details--simple .azimut-change-heading {
+  text-align: center;
+}
+
+.azimut-change-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(100, 100, 100, 0.15);
+  font-size: 11px;
+}
+
+.azimut-change-row:last-child {
+  border-bottom: 0;
+}
+
+.azimut-change-frequency {
+  font-weight: 600;
+}
+
+.azimut-change-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.azimut-old {
+  color: #8a4b08;
+}
+
+.azimut-new {
+  color: #126b40;
+}
+
+.azimut-toggle {
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border: 1px solid #999;
+  border-radius: 4px;
+  background: rgba(245, 245, 245, 0.9);
+  color: #333;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.azimut-toggle:hover {
+  background: rgba(225, 225, 225, 0.95);
+}
+
+.popup-operator-bg {
+  position: relative;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  min-height: 160px; /* Réduit de 200px à 160px */
+  width: 260px; /* Réduit de 280px à 260px */
+  box-sizing: border-box;
+  background-color: rgba(255, 255, 255, 0.95);
+}
+
+.popup-operator-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--logo-url);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0.15;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.popup-operator-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
+.popup-content-wrapper {
+  padding: 8px 12px 12px 12px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* Style pour le container des icônes - MANQUANT */
+.icone-container {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+/* Amélioration de la lisibilité du footer */
+.popup-content-wrapper .titre:last-child {
+  background-color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9em;
+  font-weight: normal;
+  color: #666;
+  text-align: center;
+}
+
+.popup-badge {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+  line-height: 1.4;
+  border: 1.5px solid;
+}
+
+.popup-badge--zb {
+  border-color: #1a6fc4;
+  color: #1a6fc4;
+}
+
+.popup-badge--new {
+  border-color: #2a9d4e;
+  color: #2a9d4e;
+}
+
+.popup-badge-row {
+  display: inline-flex;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.leaflet-popup-tip-container {
+  z-index: 999 !important; /* Z-index inférieur à la croix mais supérieur au contenu */
+}
+
+.leaflet-popup-tip {
+  z-index: 999 !important;
+}
+
+.share-btn {
+  background: rgba(245, 245, 245, 0.9);
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.share-btn:hover {
+  background: rgba(224, 224, 224, 0.9);
+  transform: scale(1.05);
+}
+
+@media (max-width: 768px) {
+  .popup-operator-bg {
+    width: calc(100vw - 60px);
+    max-width: 260px;
+    min-height: 140px; /* Encore plus compact sur mobile */
+  }
+  
+  .popup-content-wrapper {
+    padding: 6px 10px 10px 10px;
+  }
+  
+  .bandeau {
+    padding: 5px 10px;
+  }
+  
+  .icone-container {
+    margin: 6px 0;
+    gap: 5px;
+  }
+  
+  .icone {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .icone img {
+    max-width: 26px;
+    max-height: 26px;
+  }
+  
+  .titre {
+    font-size: 13px;
+    padding: 3px 6px;
+    margin: 4px 0;
+  }
+  
+  .contenu {
+    padding: 6px;
+    margin: 4px 0;
+  }
+  
+  .action-titre {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .icone-container {
+    gap: 4px;
+  }
+
+  .icone {
+    width: 30px;
+    height: 30px;
+  }
+
+  .icone img {
+    max-width: 24px;
+    max-height: 24px;
+  }
+
+  .popup-operator-bg {
+    width: calc(100vw - 40px);
+    max-width: 260px;
+  }
+  
+  .popup-content-wrapper {
+    padding: 5px 8px 8px 8px;
+  }
+}
+
+/* ══ Partie 2 — popup commun ══ */
+:root {
+  --pp-added: #1e8449;
+  --pp-deleted: #c0392b;
+  --pp-modified: #b9650b;
+  --pp-added-bg: #f5fff7;
+  --pp-deleted-bg: #fff5f5;
+  --pp-muted: #555;
+  --pp-border: #dee2e6;
+  --pp-surface: rgba(255, 255, 255, .92);
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Variante large (données mensuelles : antennes × émetteurs × bandes) */
+.popup--wide .leaflet-popup-content { max-width: 380px; }
+.popup--wide .popup-operator-bg { width: 340px; }
+@media (max-width: 480px) {
+  .popup--wide .popup-operator-bg { width: calc(100vw - 60px); max-width: 340px; }
+}
+
+/* <button> utilisé comme icône (partage) : même rendu que les <a class="icone"> */
+button.icone { border: 0; font: inherit; color: inherit; cursor: pointer; box-sizing: content-box; }
+.icone:focus-visible, .azimut-toggle:focus-visible, .popup-details summary:focus-visible {
+  outline: 2px solid #1a56db; outline-offset: 2px;
+}
+
+/* Badges de statut (à côté de ZB / Site neuf) */
+.popup-badge--add { border-color: var(--pp-added);    color: var(--pp-added); }
+.popup-badge--del { border-color: var(--pp-deleted);  color: var(--pp-deleted); }
+.popup-badge--mod { border-color: var(--pp-modified); color: var(--pp-modified); }
+
+/* Détails repliables */
+.popup-details { text-align: left; margin: 6px 0; font-size: 12px; color: var(--pp-muted); }
+.popup-details summary { cursor: pointer; }
+.popup-details dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 4px 0 0; }
+.popup-details dt { color: var(--pp-muted); }
+.popup-details dd { margin: 0; font-weight: 600; color: #222; word-break: break-word; }
+
+/* Sections colorées par statut (le texte porte aussi le statut : +, -, ~) */
+.action-groupe.added    > .action-titre { color: var(--pp-added); }
+.action-groupe.deleted  > .action-titre { color: var(--pp-deleted); }
+.action-groupe.modified > .action-titre { color: var(--pp-modified); }
+.contenu .action-groupe > div:last-child { text-align: left; }
+
+/* Puces de technologie */
+.tech-chip {
+  display: inline-block; padding: 1px 7px; border-radius: 10px;
+  font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  background: #e8f0fe; color: #1a4fb4; border: 1px solid transparent;
+}
+.tech-chip--gsm  { background: #f0f0f0; color: #333; }
+.tech-chip--umts { background: #eef6e8; color: #2f5d12; }
+.tech-chip--lte  { background: #e8f0fe; color: #1a4fb4; }
+.tech-chip--nr   { background: #f3e8fe; color: #5b1fa6; }
+.tech-chip--other { background: #f5f5f5; color: #444; border-color: #ddd; }
+
+/* Antennes / émetteurs (données mensuelles) */
+.ant-block, .emr-block {
+  border: 1px solid var(--pp-border); border-radius: 5px;
+  background: var(--pp-surface); padding: 6px 8px; margin-top: 6px; text-align: left;
+}
+.emr-block { padding: 4px 6px; margin-top: 4px; border-color: #e9ecef; }
+.ant-block.added, .emr-block.added     { border-color: #a9d8b8; background: var(--pp-added-bg); }
+.ant-block.deleted, .emr-block.deleted { border-color: #f1b8bd; background: var(--pp-deleted-bg); }
+.ant-title { font-weight: 700; font-size: 12px; margin-bottom: 3px; }
+.ant-meta { font-size: 11px; color: var(--pp-muted); margin-bottom: 4px; }
+.ant-systems { margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 3px; }
+.emr-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+.emr-date { font-size: 11px; color: var(--pp-muted); }
+.band-line { font-size: 11px; color: var(--pp-muted); padding: 1px 0; }
+
+.label-sm {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+  font-weight: 700; margin: 6px 0 3px;
+}
+.label-sm.added { color: var(--pp-added); }
+.label-sm.deleted { color: var(--pp-deleted); }
+.label-sm.modified { color: var(--pp-modified); }
+
+/* Avant → après */
+.diff-row { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; padding: 2px 0; font-size: 12px; }
+.diff-key { color: var(--pp-muted); min-width: 110px; flex-shrink: 0; }
+.diff-old { color: var(--pp-deleted); text-decoration: line-through; }
+.diff-new { color: var(--pp-added); font-weight: 600; text-decoration: none; }
+.diff-arrow { color: #888; font-size: 11px; }
+
+/* Légende d'azimuts : plusieurs lignes dans le popup */
+.azimut-bloc { text-align: left; margin: 6px 0; padding: 8px; background: var(--pp-surface); border-radius: 4px; }
+.azimut-bloc .azimut-valeurs { flex-direction: row; flex-wrap: wrap; gap: 4px 10px; }
+.azimut-bloc .azimut-cercle { fill: transparent; stroke: #718096; stroke-width: 1.5; }
+
+@media (prefers-reduced-motion: reduce) { .icone { transition: none; } }
+
+/* Exploitant dans le bandeau (marge latérale : la croix de fermeture est à droite) */
+.bandeau-exploitant { display: block; padding: 0 24px; color: #fff; font-weight: bold; font-size: 14px; }
+
+/* Groupes d'antennes repliables : « type · azimuts » puis technos */
+details.ant-block > summary { cursor: pointer; list-style-position: outside; margin-left: 14px; }
+.ant-block .ant-title, .ant-block .ant-systems { margin-bottom: 0; }
+.ant-block .ant-title { display: inline; }
+.ant-block .ant-systems { margin-top: 3px; }
+details.ant-block[open] > summary { margin-bottom: 4px; }
+details.ant-block > summary:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+.change-row { margin-top: 4px; font-size: 12px; }
+.change-row > .diff-row, .change-row > .label-sm { display: inline-flex; margin: 0; }
+.ant-block > .ant-meta { margin: 4px 0 0; }

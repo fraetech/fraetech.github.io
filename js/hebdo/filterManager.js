@@ -358,10 +358,7 @@ export class FilterManager {
     const checkboxes = document.querySelectorAll('#opFilters input[type="checkbox"]');
     if (!checkboxes.length) return;
 
-    // Normaliser en tableau (permet de garder la compatibilité si une string est passée)
     const opList = Array.isArray(operateurs) ? operateurs : [operateurs];
-
-    // Vérifier qu'au moins un des opérateurs demandés existe dans les filtres
     const exists = [...checkboxes].some(cb => opList.includes(cb.value));
     if (!exists) return;
 

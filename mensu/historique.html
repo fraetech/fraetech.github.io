@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Historique mensuel des MAJ ANFR</title>
+<meta name="description" content="Historique des cartes mensuelles des modifications des installations radioélectriques en France selon les données ANFR.">
+<script>
+try {
+  var theme = localStorage.getItem('theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+} catch (error) {}
+</script>
+<style>
+:root {
+  --bg: #fdfdfb;
+  --fg: #151515;
+  --muted: #666;
+  --link: #0645ad;
+  --visited: #6b3fa0;
+  --line: #151515;
+  --soft: #cfcfc8;
+  --panel: #f2f2ec;
+  --hl: #fff3a8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0e0e; --fg: #d6d6d6; --muted: #8a8a8a;
+    --link: #6ea8fe; --visited: #b79cf0; --line: #5a5a5a;
+    --soft: #2c2c2c; --panel: #161616; --hl: #3a3410;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0e0e; --fg: #d6d6d6; --muted: #8a8a8a;
+  --link: #6ea8fe; --visited: #b79cf0; --line: #5a5a5a;
+  --soft: #2c2c2c; --panel: #161616; --hl: #3a3410;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { font-size: clamp(15px, calc(8px + 0.55vw), 24px); }
+body {
+  margin: 0; padding: 0 clamp(16px, 3vw, 4rem) 40px;
+  background: var(--bg); color: var(--fg);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  line-height: 1.5; overflow-wrap: anywhere;
+}
+a { color: var(--link); text-decoration: underline; }
+a:visited { color: var(--visited); }
+a:hover { background: var(--hl); color: var(--fg); }
+.wrap { width: 100%; max-width: 120rem; margin: 0 auto; }
+.top {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 6px 20px; padding: 14px 0 8px; border-bottom: 2px solid var(--line);
+}
+.brand { font-weight: bold; font-size: 1.1rem; }
+.brand a, .brand a:visited { color: var(--fg); text-decoration: none; }
+.brand .slash { color: var(--muted); }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+h1 { font-size: 1.25rem; margin: 22px 0 4px; }
+.lead { margin: 0 0 20px; color: var(--muted); }
+.panel { max-width: 56rem; border: 1px solid var(--line); background: var(--panel); }
+.panel > header {
+  background: var(--fg); color: var(--bg); padding: 4px 10px; font-weight: bold;
+  letter-spacing: .04em; text-transform: uppercase;
+  display: flex; justify-content: space-between; gap: 8px; font-size: .9rem;
+}
+.panel > header .count { font-weight: normal; opacity: .75; text-transform: none; letter-spacing: 0; }
+.panel .body { padding: 8px 10px 10px; }
+.state { color: var(--muted); margin: 0; }
+details { margin: 0; }
+summary { cursor: pointer; list-style: none; user-select: none; padding: 1px 0; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "[+] "; color: var(--muted); }
+details[open] > summary::before { content: "[−] "; }
+summary:hover { background: var(--hl); }
+summary.year { font-weight: bold; }
+.nest { margin: 2px 0 6px 1.2ch; padding-left: 1.4ch; border-left: 1px dotted var(--line); }
+ul.links { list-style: none; margin: 2px 0 4px; padding: 0 0 0 1.4ch; }
+ul.links li::before { content: "- "; color: var(--muted); }
+footer { margin-top: 30px; padding-top: 8px; border-top: 1px solid var(--soft); color: var(--muted); font-size: .85rem; }
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--fg); outline-offset: 2px; background: var(--hl); color: var(--fg);
+}
+.skip {
+  position: absolute; left: 8px; top: -100px; padding: 6px 10px;
+  background: var(--fg); color: var(--bg); text-decoration: none; z-index: 10;
+}
+.skip:focus { top: 8px; }
+.skip:visited { color: var(--bg); }
+@media (max-width: 800px) {
+  html { font-size: 16px; }
+  summary { padding: 6px 0; }
+  ul.links li { padding: 4px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><a href="../">fraetech.github.io</a><span class="slash"> / </span>historique mensuel</div>
+  <nav aria-label="Navigation principale">
+    <a href="./">Carte mensuelle</a>
+    <a href="../historique">Historique complet</a>
+  </nav>
+</header>
+<main id="contenu">
+  <h1>Historique des MAJ mensuelles</h1>
+  <p class="lead">Cartes des modifications mensuelles des installations radioélectriques en France (données ANFR).</p>
+  <section class="panel" aria-labelledby="panel-title">
+    <header><span id="panel-title">Mensuelles</span><span class="count" id="count">Chargement…</span></header>
+    <div class="body" id="history-list" aria-live="polite">
+      <p class="state">Chargement de l’historique…</p>
+    </div>
+  </section>
+</main>
+<footer><a href="./">← Retour à la carte mensuelle</a></footer>
+</div>
+<script>
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function createYear(year, items, open) {
+  const details = document.createElement('details');
+  if (open) details.open = true;
+  const summary = element('summary', 'year', year);
+  details.appendChild(summary);
+
+  const nest = element('div', 'nest');
+  const list = element('ul', 'links');
+  items.forEach(item => {
+    const link = document.createElement('a');
+    link.href = `../?csv=${encodeURIComponent(item.path)}`;
+    link.textContent = item.label.replace(/\s*-\s*\d{4}/, '');
+    const row = document.createElement('li');
+    row.appendChild(link);
+    list.appendChild(row);
+  });
+  nest.appendChild(list);
+  details.appendChild(nest);
+  return details;
+}
+
+async function loadHistory() {
+  const response = await fetch(`/files/history_mensu.csv?nocache=${Date.now()}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const rows = (await response.text()).trim().split(/\r?\n/).slice(1);
+  const items = rows.map(row => {
+    const [label, path] = row.split(',');
+    return { label: label?.trim(), path: path?.trim() };
+  }).filter(item => item.label && item.path);
+
+  const grouped = new Map();
+  items.forEach(item => {
+    const year = item.label.match(/\b(\d{4})\b/)?.[1];
+    if (!year) return;
+    if (!grouped.has(year)) grouped.set(year, []);
+    grouped.get(year).push(item);
+  });
+
+  const container = document.getElementById('history-list');
+  document.getElementById('count').textContent = `${items.length} cartes`;
+  container.textContent = '';
+  const years = [...grouped.keys()].sort((a, b) => Number(b) - Number(a));
+  if (!years.length) {
+    container.appendChild(element('p', 'state', 'Aucune entrée.'));
+    return;
+  }
+  years.forEach((year, index) => {
+    const yearItems = grouped.get(year).sort((a, b) => b.path.localeCompare(a.path));
+    container.appendChild(createYear(year, yearItems, index === 0));
+  });
+}
+
+loadHistory().catch(error => {
+  console.error('Impossible de charger l’historique mensuel :', error);
+  const container = document.getElementById('history-list');
+  container.textContent = '';
+  container.appendChild(element('p', 'state', `Impossible de charger l’historique (${error.message}).`));
+  document.getElementById('count').textContent = 'Erreur';
+});
+</script>
+</body>
+</html>

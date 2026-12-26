@@ -10,23 +10,65 @@ let updateInProgress = false;
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
+  '/mensu/',
+  '/mensu/index.html',
+  '/mensu/historique.html',
   '/historique.html',
   '/mentions-legales.html',
+  '/manifest.json',
   '/css/styles.css',
+  '/css/core.css',
+  '/css/hebdo.css',
+  '/css/mensu.css',
+  '/css/popup.css',
+  '/css/app-shell.css',
+  '/mensu/css/style.css',
+  '/js/hebdo/app.js',
+  '/js/hebdo/adapter.js',
+  '/js/hebdo/config.js',
+  '/js/hebdo/dataStore.js',
+  '/js/hebdo/filterManager.js',
+  '/js/hebdo/mapManager.js',
+  '/js/hebdo/popupGenerator.js',
+  '/js/hebdo/searchManager.js',
+  '/js/hebdo/utils.js',
+  '/js/mensu/adapter.js',
+  '/js/mensu/config.js',
+  '/js/mensu/dataStore.js',
+  '/js/mensu/filterManager.js',
+  '/js/mensu/map.js',
+  '/js/mensu/normalize.js',
+  '/js/mensu/popupGenerator.js',
+  '/js/mensu/searchManager.js',
+  '/js/mensu/app.js',
+  '/js/core/mapControls.js',
+  '/js/core/mapManager.js',
+  '/js/core/notifications.js',
+  '/js/core/utils.js',
+  '/js/shared/config.js',
+  '/js/shared/html.js',
+  '/js/shared/azimuth.js',
+  '/js/shared/popup.js',
+  '/js/shared/serviceWorker.js',
+  '/js/shared/appShell.js',
+  '/js/version.js',
+  '/css/googlefont/css2.css',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlU-YpnLl.woff2',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUWYpnLl.woff2',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUaYpnLl.woff2',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUeYpnLl.woff2',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUiYpnLl.woff2',
+  '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUuYpg.woff2',
   '/css/leaflet/leaflet_v1.94.css',
   '/css/leaflet/MarkerCluster_v1.5.3.css',
   '/css/leaflet/MarkerCluster.Default_v1.5.3.css',
-  '/js/app.js',
-  '/js/config.js',
-  '/js/dataStore.js',
-  '/js/filterManager.js',
-  '/js/mapManager.js',
-  '/js/popupGenerator.js',
-  '/js/searchManager.js',
-  '/js/utils.js',
-  '/js/version.js',
+  '/css/leaflet/images/layers-2x.png',
+  '/css/leaflet/images/layers.png',
+  '/css/leaflet/images/marker-icon.png',
   '/js/leaflet/leaflet_v1.94.js',
   '/js/leaflet/leaflet.markercluster_v1.5.3.js',
+  '/js/leaflet/images/marker-icon-2x.png',
+  '/js/leaflet/images/marker-shadow.png',
   '/favicon.png',
   '/favicon.ico',
   '/favicon.svg',
@@ -83,7 +125,7 @@ self.addEventListener('activate', event => {
       return Promise.all(
         keys.map(key => {
           const isAppCache = key.startsWith('mh-static-') || key.startsWith('mh-icons-');
-          const isCurrentCache = key === STATIC_CACHE || key === ICONS_CACHE;
+          const isCurrentCache = (key === STATIC_CACHE || key === ICONS_CACHE);
           if (isAppCache && !isCurrentCache) {
             console.log('SW activate: Deleting old cache:', key);
             return caches.delete(key);
@@ -117,6 +159,13 @@ self.addEventListener('fetch', event => {
   
   // Ignore les requêtes non-HTTP
   if (!url.protocol.startsWith('http')) return;
+
+  // Les données évoluent indépendamment du code : elles restent toujours réseau-only.
+  const isAppDataPath = url.origin === self.location.origin && url.pathname.startsWith('/files/');
+  const isDataFile = /\.(?:csv|json|txt)$/i.test(url.pathname);
+  if (isAppDataPath || isDataFile) {
+    return;
+  }
   
   // Stratégie pour les icônes : Cache-First avec mise en cache automatique
   if (url.pathname.startsWith('/icons/') && 

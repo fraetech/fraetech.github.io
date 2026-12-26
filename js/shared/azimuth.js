@@ -10,12 +10,18 @@ import { CONFIG } from './config.js';
 export const AZ_COLORS = { added: '#2e9f5b', removed: '#d64545' };
 export const AZ_LABELS = { added: 'ajouté', removed: 'supprimé', unchanged: 'inchangé', current: '' };
 
+/** Ramène un angle dans [0, 360[, au dixième de degré (précision des données ANFR).
+ *  Sans arrondi, le modulo en virgule flottante donne 359.7 → 359.70000000000005. */
+export function normalizeAngle(value) {
+  return (Math.round((((Number(value) % 360) + 360) % 360) * 10) / 10) % 360;
+}
+
 export function parseAzimuths(value) {
   if (!value) return [];
   const matches = String(value).match(/-?\d+(?:\.\d+)?/g) || [];
   return [...new Set(matches.map(Number.parseFloat)
     .filter(Number.isFinite)
-    .map(a => ((a % 360) + 360) % 360))];
+    .map(normalizeAngle))];
 }
 
 export function formatAzimuthList(value) {
@@ -80,6 +86,24 @@ export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
   const f = n => n.toFixed(1);
   const sectors = [], arrows = [], labels = [];
 
+  // Faisceau étroit : flèche plus longue pour ne pas la confondre avec un secteur.
+  // Uniquement autour du marqueur, le diagramme du popup est borné par son viewBox.
+  const tipRadius = shape => r + (shape === 'beam' && variant === 'overlay' ? 28 : 9);
+  // Un seul libellé par angle, placé au bout de la flèche la plus longue.
+  const labelRadius = new Map();
+  states.forEach(({ angle, shape }) => labelRadius.set(angle,
+    Math.max(labelRadius.get(angle) || 0, tipRadius(shape) + 10)));
+
+  // Un secteur presque aligné avec un faisceau : son libellé s'écarte pour rester lisible.
+  const beams = states.filter(s => s.shape === 'beam').map(s => s.angle);
+  const labelAngle = angle => {
+    for (const beam of beams) {
+      const gap = ((angle - beam + 540) % 360) - 180;
+      if (gap !== 0 && Math.abs(gap) < 12) return angle + (gap > 0 ? 12 : -12);
+    }
+    return angle;
+  };
+
   const labelled = new Set();
   states.forEach(({ angle, state, shape }) => {
     const color = colorFor(state, opColor);
@@ -90,12 +114,14 @@ export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
     }
     const [sx, sy] = pt(angle - 60, r), [ex, ey] = pt(angle + 60, r);
     if (shape !== 'beam') sectors.push(`<path class="azimut-secteur" d="M ${c} ${c} L ${f(sx)} ${f(sy)} A ${r} ${r} 0 0 1 ${f(ex)} ${f(ey)} Z" fill="${color}" stroke="${color}"/>`);
-    const [x, y] = pt(angle, r + 9);
-    const [lx, ly] = pt(angle - 7, r + 1), [rx, ry] = pt(angle + 7, r + 1);
+    const tip = tipRadius(shape);
+    const spread = shape === 'beam' && variant === 'overlay' ? 5 : 7;   // degrés
+    const [x, y] = pt(angle, tip);
+    const [lx, ly] = pt(angle - spread, tip - 8), [rx, ry] = pt(angle + spread, tip - 8);
     arrows.push(`<line class="azimut-fleche" x1="${c}" y1="${c}" x2="${f(x)}" y2="${f(y)}" stroke="${color}"/><polygon class="azimut-pointe" points="${f(x)},${f(y)} ${f(lx)},${f(ly)} ${f(rx)},${f(ry)}" fill="${color}"/>`);
     if (variant === 'overlay' && !labelled.has(angle)) {
       labelled.add(angle);
-      const [tx, ty] = pt(angle, r + 19);
+      const [tx, ty] = pt(shape === 'beam' ? angle : labelAngle(angle), labelRadius.get(angle));
       labels.push(`<text class="azimut-label" x="${f(tx)}" y="${f(ty)}" fill="${color}">${angle}°</text>`);
     }
   });

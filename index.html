@@ -26,19 +26,15 @@
 <meta name="twitter:image:alt" content="Logo MAJ-Hebdo ANFR">
 
 <!-- Préconnect & DNS -->
-<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>
-<link rel="preconnect" href="https://b.tile.openstreetmap.org" crossorigin>
-<link rel="preconnect" href="https://c.tile.openstreetmap.org" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="dns-prefetch" href="https://nominatim.openstreetmap.org">
 
-<!-- Google Font non-blocking -->
-<link rel="preload" href="https://fonts.googleapis.com/css2?family=Didact+Gothic&display=swap" as="style" onload="this.rel='stylesheet'">
-<noscript>
-<link href="https://fonts.googleapis.com/css2?family=Didact+Gothic&display=swap" rel="stylesheet">
-</noscript>
+<!-- Police et dépendances statiques locales -->
+<link rel="preload" href="css/googlefont/css2.css" as="style">
+<link rel="stylesheet" href="css/googlefont/css2.css">
+<link rel="preload" href="css/leaflet/leaflet_v1.94.css" as="style">
+<link rel="preload" href="css/leaflet/MarkerCluster_v1.5.3.css" as="style">
+<link rel="preload" href="css/leaflet/MarkerCluster.Default_v1.5.3.css" as="style">
 
 <!-- PWA Manifest -->
 <link rel="manifest" href="/manifest.json">
@@ -46,9 +42,9 @@
 
 <!-- Styles principaux (externalisés pour cache) -->
 <link rel="preload" href="css/styles.css" as="style">
-<link rel="preload" href="https://unpkg.com/leaflet/dist/leaflet.css" as="style">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/popup.css">
+<link rel="stylesheet" href="css/app-shell.css">
 
 <!-- Favicon et icônes diverses tailles -->
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -74,98 +70,23 @@
 <a href="https://github.com/fraetech/fraetech.github.io" target="_blank" rel="noopener">GitHub</a><br>
  L'historique (sur un an) des mises à jour : <br><a href="historique" target="_self">Historique des mises à jour</a><br>
 <script src="/js/version.js"></script>
-<b>Source :</b> <a href="https://data.anfr.fr/visualisation/information/?id=observatoire_2g_3g_4g" target="_blank" rel="noopener">OpenData ANFR</a> | <small id="app-version"></small> | <a href="mentions-legales" target="_self">Mentions légales</a>
+<b>Source :</b> <a href="https://www.data.gouv.fr/datasets/donnees-sur-les-reseaux-mobiles" target="_blank" rel="noopener">data.gouv.fr</a> | <small id="app-version"></small> | <a href="mentions-legales" target="_self">Mentions légales</a>
 <script>
   document.getElementById("app-version").textContent = "v" + self.APP_VERSION;
 </script>
 </p>
 </div>
 <div id="map" role="region" aria-label="Carte des modifications ANFR"></div>
+<nav class="mode-nav" aria-label="Mode de consultation">
+  <a href="/" aria-current="page">Hebdo</a>
+  <a href="/mensu/">Mensu</a>
+</nav>
 <!-- Application JS: module, lazy-load des dépendances et logique -->
 <script type="module" src="js/hebdo/app.js" defer></script>
 
-<!-- Enregistrement du service worker PWA avec gestion des mises à jour -->
-<script>
-	// Fonction pour afficher une notification de mise à jour et rafraîchir
-	window.showUpdateNotification = function() {
-		const notification = document.createElement('div');
-		notification.className = 'notification notification-success';
-		notification.textContent = 'Une nouvelle version est disponible, actualisation en cours...';
-		notification.style.cssText = `
-			position: fixed;
-			top: 20px;
-			right: 20px;
-			background: #4CAF50;
-			color: white;
-			padding: 12px 20px;
-			border-radius: 4px;
-			box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-			z-index: 10000;
-			font-family: inherit;
-			animation: slideIn 0.3s ease;
-		`;
-		
-		document.body.appendChild(notification);
-		
-		// Rafraîchit la page après 2 secondes (le SW aura le temps de s'activer)
-		setTimeout(() => {
-			window.location.reload(true);
-		}, 2000);
-	};
-
-	if ('serviceWorker' in navigator) {
-		window.addEventListener('load', function() {
-			let updateAvailableResolve = null;
-			const updateAvailablePromise = new Promise(resolve => {
-				updateAvailableResolve = resolve;
-			});
-			window.updateAvailable = updateAvailablePromise;
-
-			navigator.serviceWorker.register('/service-worker.js', {scope: '/'}).then(function(registration) {
-				console.log('SW registered successfully');
-
-				// Écoute les mises à jour
-				registration.addEventListener('updatefound', () => {
-					const newWorker = registration.installing;
-					console.log('SW update found, installing new version...');
-
-					newWorker.addEventListener('statechange', () => {
-						if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-							// Une nouvelle version est prête
-							console.log('SW update ready to activate');
-							
-							// Envoie un message au SW pour qu'il passe en Network-First
-							if (navigator.serviceWorker.controller) {
-								navigator.serviceWorker.controller.postMessage({
-									type: 'UPDATE_DETECTED'
-								});
-							}
-							
-							updateAvailableResolve({
-								registration: registration,
-								isUpdateAvailable: true
-							});
-							
-							// Affiche une notification à l'utilisateur
-							if (window.showUpdateNotification) {
-								window.showUpdateNotification();
-							}
-						}
-					});
-				});
-			}, function(err) {
-				console.error('SW registration failed:', err);
-			});
-			
-			// Écoute les changements de contrôleur SW
-			navigator.serviceWorker.addEventListener('controllerchange', () => {
-				console.log('SW controller changed - new version activated');
-				// Recharge la page pour utiliser la nouvelle version
-				window.location.reload(true);
-			});
-		});
-	}
-</script>
+<!-- Enregistrement commun du service worker PWA -->
+<script type="module" src="/js/shared/serviceWorker.js"></script>
+<script type="module" src="/js/shared/appShell.js"></script>
 
 <!-- Small inline script to show map container asap (no heavy JS) -->
 <script>
@@ -174,14 +95,14 @@ document.documentElement.style.background = '#fff';
 </script>
 <!-- Légende des actions -->
 <div id="legend-control" class="legend-control collapsed">
-  <button id="legend-toggle" class="legend-toggle-btn" title="Légende des actions">
+  <button id="legend-toggle" class="legend-toggle-btn" type="button" aria-expanded="false" aria-controls="legend-content" title="Légende des actions">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
       <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
     </svg>
     Légende
   </button>
-  <div class="legend-content">
+  <div id="legend-content" class="legend-content">
     <div class="legend-title">Actions représentées</div>
     <div class="legend-items">
       <div class="legend-item"><img src="icons/byt_aav.svg" alt="AAV"><span>Activation prévisionnelle support/fréquence</span></div>

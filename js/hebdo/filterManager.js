@@ -330,16 +330,16 @@ export class FilterManager {
       .forEach(el => el.addEventListener('change', () => this.updateFilters()));
   }
 
-  applyOperatorFilter(operateur) {
+  applyOperatorFilter(operateurs) {
     const checkboxes = document.querySelectorAll('#opFilters input[type="checkbox"]');
     if (!checkboxes.length) return;
 
-    // Vérifier que l'opé demandé existe bien dans les filtres
-    const exists = [...checkboxes].some(cb => cb.value === operateur);
+    const opList = Array.isArray(operateurs) ? operateurs : [operateurs];
+    const exists = [...checkboxes].some(cb => opList.includes(cb.value));
     if (!exists) return;
 
     checkboxes.forEach(cb => {
-      cb.checked = (cb.value === operateur);
+      cb.checked = opList.includes(cb.value);
     });
 
     // Mettre à jour les labels "Tout cocher/décocher" des sous-catégories

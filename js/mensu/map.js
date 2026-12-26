@@ -172,7 +172,6 @@ function applyFilters() {
   const visible = SITES.filter(matchesFilters);
   cluster.clearLayers();
   cluster.addLayers(visible.map(s => s.marker));
-  document.querySelector('#btn-filtres .count-badge').textContent = visible.length;
 }
 
 // ── Construction du panneau filtres ──────────────────────────────────────────
@@ -245,23 +244,12 @@ function bindFilterPanel() {
   });
 }
 
-// ── Légende ───────────────────────────────────────────────────────────────────
-function addLegend() {
-  const fmt = s => s.length === 6
-    ? ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'][+s.slice(4)-1] + ' ' + s.slice(0,4)
-    : s;
-
-  const legend = L.control({ position: 'bottomright' });
-  legend.onAdd = () => {
-    const div = L.DomUtil.create('div');
-    div.style.cssText = 'background:white;padding:10px 14px;border-radius:6px;box-shadow:0 1px 5px rgba(0,0,0,.3);font-size:13px;line-height:1.9';
-    div.innerHTML = `<b style="display:block;margin-bottom:4px">ANFR Mensu — ${fmt(DIFF.old)} → ${fmt(DIFF.new)}</b>
-      <span class="dot dot-add"></span> Ajouts (${DIFF.stats.add})<br>
-      <span class="dot dot-del"></span> Suppressions (${DIFF.stats.del})<br>
-      <span class="dot dot-mod"></span> Modifications (${DIFF.stats.mod})`;
-    return div;
-  };
-  legend.addTo(map);
+function formatMonth(value) {
+  const match = /^(\d{4})(\d{2})$/.exec(String(value));
+  const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) return String(value);
+  return `${months[Number(match[2]) - 1]} ${match[1]}`;
 }
 
 // ── Init principale ───────────────────────────────────────────────────────────
@@ -269,16 +257,20 @@ async function init() {
 
   initMap();
 
-  const loading = document.getElementById('loading-overlay');
-  loading.querySelector('p').textContent = 'Chargement du diff…';
+  const status = document.getElementById('message-status');
+  const setStatus = (text, color = '') => {
+    status.textContent = text;
+    status.style.color = color;
+  };
+  setStatus('Chargement du diff…');
 
   DIFF = await loadDiff();
   if (!DIFF) {
-    loading.querySelector('p').textContent = 'diff.json introuvable. Placez-le à la racine ou passez ?diff=url';
+    setStatus('diff.json introuvable. Placez-le à la racine ou passez ?diff=url', 'red');
     return;
   }
 
-  loading.querySelector('p').textContent = 'Construction des marqueurs…';
+  setStatus('Construction des marqueurs…');
 
   const sites = new Map();
   if (DIFF.format !== 2) {
@@ -305,10 +297,9 @@ async function init() {
   filters = defaultFilters();
   renderFilterPanel();
   bindFilterPanel();
-  addLegend();
   applyFilters();
 
-  loading.classList.add('hidden');
+  setStatus(`MAJ ANFR de ${formatMonth(DIFF.new)}`);
   openSharedSupport();
 }
 

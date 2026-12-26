@@ -618,3 +618,17 @@ button.icone { border: 0; font: inherit; color: inherit; cursor: pointer; box-si
 .azimut-bloc .azimut-cercle { fill: transparent; stroke: #718096; stroke-width: 1.5; }
 
 @media (prefers-reduced-motion: reduce) { .icone { transition: none; } }
+
+/* Exploitant dans le bandeau (marge latérale : la croix de fermeture est à droite) */
+.bandeau-exploitant { display: block; padding: 0 24px; color: #fff; font-weight: bold; font-size: 14px; }
+
+/* Groupes d'antennes repliables : « type · azimuts » puis technos */
+details.ant-block > summary { cursor: pointer; list-style-position: outside; margin-left: 14px; }
+.ant-block .ant-title, .ant-block .ant-systems { margin-bottom: 0; }
+.ant-block .ant-title { display: inline; }
+.ant-block .ant-systems { margin-top: 3px; }
+details.ant-block[open] > summary { margin-bottom: 4px; }
+details.ant-block > summary:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+.change-row { margin-top: 4px; font-size: 12px; }
+.change-row > .diff-row, .change-row > .label-sm { display: inline-flex; margin: 0; }
+.ant-block > .ant-meta { margin: 4px 0 0; }

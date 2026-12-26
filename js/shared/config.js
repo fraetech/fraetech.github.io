@@ -15,6 +15,11 @@ export const CONFIG = {
     'Gouv Nelle Calédonie (OPT)': { id: 'opt', color: '#292C83' },
     'OUTREMER TELECOM': { id: 'ott', color: '#DE006F' },
     'PMT-VODAFONE': { id: 'pmt', color: '#FF0E00', mcc: 547, mnc: 15 },
+    // EDF
+    // TDF
+    // SNCF Réseau
+    // RTE
+    // Towercast
     // ONATI (Polynésie Française)
     // VITI (Polynésie Française)
     // BPT/SPT (Wallis & Futuna)

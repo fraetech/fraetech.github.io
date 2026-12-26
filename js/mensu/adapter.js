@@ -6,8 +6,8 @@
 // formes courtes de diff.json sont toutes deux acceptées.
 
 import { formatDate, formatHeight } from '../shared/html.js';
-import { statesFromSets } from '../shared/azimuth.js';
-import { sortSys } from '../shared/config.js';
+import { statesFromSets, normalizeAngle } from '../shared/azimuth.js';
+import { operatorConfig, sortSys } from '../shared/config.js';
 import { actionCodes } from './normalize.js';
 
 const FIELD_LABELS = {
@@ -46,76 +46,18 @@ function diffItems(diff = {}, skip = []) {
     }));
 }
 
-const antMeta = a => [
-  a.type,
-  a.az != null ? `Az. ${a.az}°` : '',
-  a.alt != null ? `Alt. ${a.alt} m` : '',
-  a.dim != null ? `Dim. ${a.dim} m` : '',
-].filter(Boolean);
-
 // ANFR fournit parfois des bandes vides ({}) : on les écarte plutôt que d'afficher « undefined ».
-const emrBands = e => (e.ban || e.bandes || [])
+const emrBands = list => (list || [])
   .map(b => ({ from: b.fd ?? b.f_debut, to: b.ff ?? b.f_fin, unit: b.u || b.unite }))
   .filter(b => b.from != null || b.to != null);
 
-const emitterItem = (e, status) => ({
-  kind: 'emitter', status,
-  sys: e.sys || e.systeme || '',
-  date: e.dt_svc || e.date_service || '',
-  bands: emrBands(e),
-});
-
-const antennaItem = (a, status) => {
-  const emrs = a.emr || a.emetteurs || [];
-  return {
-    kind: 'antenna', status,
-    id: a.aer || a.aer_id || '',
-    meta: antMeta({
-      type: a.type || a.type_antenne,
-      az: a.az ?? a.azimut, alt: a.alt ?? a.alt_bas, dim: a.dim ?? a.dimension,
-    }),
-    systems: [...new Set(emrs.map(e => e.sys || e.systeme).filter(Boolean))],
-    children: emrs.map(e => emitterItem(e)),
-  };
-};
-
-// Activations et extinctions ont leur propre section : ici, le reste seulement.
 const hasEmitterDetail = e => Object.keys(e.diff).length || e['ban+'].length || e['ban-'].length;
-const hasAntennaDetail = a => Object.keys(a.diff).length || a['emr+']?.length
-  || a['emr-']?.length || a['emr~'].some(hasEmitterDetail);
-
-function modifiedAntennaItem(a) {
-  const ctx = a.ctx || {};
-  const children = [...diffItems(a.diff)];
-
-  if (a['emr+']?.length) {
-    children.push({ kind: 'label', status: 'added', text: '+ Émetteurs ajoutés' },
-      ...a['emr+'].map(e => emitterItem(e, 'added')));
-  }
-  if (a['emr-']?.length) {
-    children.push({ kind: 'label', status: 'deleted', text: '- Émetteurs supprimés' },
-      ...a['emr-'].map(e => emitterItem(e, 'deleted')));
-  }
-  const modified = (a['emr~'] || []).filter(hasEmitterDetail);
-  if (modified.length) {
-    children.push({ kind: 'label', status: 'modified', text: '~ Émetteurs modifiés' });
-    modified.forEach(e => {
-      const sys = e.diff?.sys ? `${e.diff.sys[0]} → ${e.diff.sys[1]}` : (e.sys || '?');
-      const sub = [...diffItems(e.diff, ['sys'])];
-      if (e['ban+']?.length) sub.push({ kind: 'label', status: 'added', text: '+ Bandes' }, { kind: 'bands', bands: emrBands({ ban: e['ban+'] }) });
-      if (e['ban-']?.length) sub.push({ kind: 'label', status: 'deleted', text: '- Bandes' }, { kind: 'bands', bands: emrBands({ ban: e['ban-'] }) });
-      children.push({ kind: 'emitter', sys, children: sub });
-    });
-  }
-  return { kind: 'antenna', status: 'modified', id: a.aer, meta: antMeta(ctx), systems: ctx.sys || [], children };
-}
 
 // ── Azimuts (dessinés autour de l'icône, pas dans le popup) ──────────────────
 
 // Antennes à large ouverture : secteur. Tout le reste (parabole FH, Yagi…) : flèche.
 const SECTOR_TYPES = /panneau|faisceaux? orientable/i;
 const shapeOf = type => (SECTOR_TYPES.test(type || '') ? 'sector' : 'beam');
-const normAngle = v => ((Number(v) % 360) + 360) % 360;
 // ANFR : rayonnement 'N' = non directif → cercle. Le câble rayonnant (tunnels…) n'en est pas un.
 const isOmni = (ray, type) => ray === 'N' && !/c[aâ]ble rayonnant/i.test(type || '');
 
@@ -125,7 +67,7 @@ export function mensuAzimuthStates(entries) {
   const omni = { before: false, after: false };
   const push = (side, az, type, ray, when) => {
     if (isOmni(ray, type)) omni[when] = true;
-    else if (az != null && az !== '') side[shapeOf(type)].push(normAngle(az));
+    else if (az != null && az !== '') side[shapeOf(type)].push(normalizeAngle(az));
   };
   const pushAnt = (side, a) => push(side, a.az ?? a.azimut, a.type || a.type_antenne,
     a.ray, side === before ? 'before' : 'after');
@@ -154,81 +96,153 @@ export function mensuAzimuthStates(entries) {
     statesFromSets(before[shape], after[shape]).map(s => ({ ...s, shape })))];
 }
 
+// ── Regroupement par couple (groupe de technos, azimuts) ─────────────────────
+// Le numéro d'antenne n'intéresse pas l'utilisateur : on regroupe par type et azimut,
+// puis on fusionne les azimuts qui portent exactement les mêmes technos et changements.
+
+const unique = list => [...new Map(list.map(v => [JSON.stringify(v), v])).values()];
+
+/** Caractéristiques d'une antenne avant (side 0) ou après (side 1) le changement. */
+function antennaInfo(a, side = 1) {
+  const ctx = a.ctx || a;
+  const pick = (key, long) => (a.diff?.[key] ? a.diff[key][side] : ctx[key] ?? ctx[long]);
+  const type = pick('type', 'type_antenne') || 'Antenne';
+  const az = pick('az', 'azimut');
+  return {
+    type,
+    omni: isOmni(pick('ray'), type),
+    az: az == null || az === '' ? null : normalizeAngle(az),
+    alt: pick('alt', 'alt_bas'),
+    dim: pick('dim', 'dimension'),
+  };
+}
+
+const emitterFact = (e, date) => ({
+  sys: e.sys || e.systeme || '',
+  date: date || '',
+  bands: emrBands(e.ban || e.bandes),
+});
+
+/** @param {{info:object, facts:object[]}[]} records  une entrée par antenne concernée */
+function groupAntennas(records, status, dateLabel) {
+  const byAzimuth = new Map();
+  records.forEach(({ info, facts }) => {
+    const key = JSON.stringify([info.type, info.omni, info.az]);
+    if (!byAzimuth.has(key)) byAzimuth.set(key, { info, facts: [], specs: [] });
+    const g = byAzimuth.get(key);
+    g.facts.push(...facts);
+    g.specs.push(info);
+  });
+
+  const merged = new Map();
+  byAzimuth.forEach(({ info, facts, specs }) => {
+    const systems = sortSys([...new Set(facts.flatMap(f => (f.systems || [f.sys])).filter(Boolean))]);
+    const changes = unique(facts.filter(f => f.change).map(f => f.change));
+    const key = JSON.stringify([info.type, info.omni, systems, changes.map(c => JSON.stringify(c)).sort()]);
+    if (!merged.has(key)) {
+      merged.set(key, { type: info.type, omni: info.omni, azimuths: [], systems, changes, facts: [], specs: [] });
+    }
+    const g = merged.get(key);
+    if (info.az != null) g.azimuths.push(info.az);
+    g.facts.push(...facts);
+    g.specs.push(...specs);
+  });
+
+  const values = (specs, key, label) => {
+    const list = [...new Set(specs.map(s => s[key]).filter(v => v != null))].sort((a, b) => a - b);
+    return list.length ? `${label} ${list.join(' / ')} m` : '';
+  };
+
+  return [...merged.values()].map(g => ({
+    kind: 'group', status, type: g.type, omni: g.omni, systems: g.systems, changes: g.changes,
+    azimuths: [...new Set(g.azimuths)].sort((a, b) => a - b),
+    emitters: g.systems.map(sys => {
+      const facts = g.facts.filter(f => f.sys === sys);
+      return {
+        sys,
+        bands: unique(facts.flatMap(f => f.bands || [])).sort((a, b) => a.from - b.from),
+        dates: [...new Set(facts.map(f => f.date).filter(Boolean))].sort(),
+      };
+    }).filter(e => e.bands.length || e.dates.length),
+    dateLabel,
+    specs: [values(g.specs, 'alt', 'Alt.'), values(g.specs, 'dim', 'Dim.')].filter(Boolean),
+  })).sort((a, b) => (a.azimuths[0] ?? 361) - (b.azimuths[0] ?? 361));
+}
+
+/** Changements d'une antenne modifiée : un « fait » par système concerné. */
+function modificationFacts(a) {
+  const antennaSystems = a.ctx?.sys || [];
+  const facts = diffItems(a.diff).map(change => ({ systems: antennaSystems, change }));
+  (a['emr~'] || []).filter(hasEmitterDetail).forEach(e => {
+    const sys = e.sys || e.diff.sys?.[1] || '';
+    diffItems(e.diff).forEach(change => facts.push({ sys, change: { ...change, sys } }));
+    const added = emrBands(e['ban+']), removed = emrBands(e['ban-']);
+    if (added.length) facts.push({ sys, change: { kind: 'bands', status: 'added', sys, bands: added } });
+    if (removed.length) facts.push({ sys, change: { kind: 'bands', status: 'deleted', sys, bands: removed } });
+  });
+  return facts;
+}
+
 // ── Modèle de popup ──────────────────────────────────────────────────────────
 
 /** Sections repliables, une par type d'action, communes à toutes les stations du marqueur. */
 function buildSections(entries) {
+  const added = [], removed = [], on = [], off = [], modified = [];
+  const fields = [], activations = [];
+  const bareAdded = [], bareRemoved = [];
   const several = entries.length > 1;
-  const withStation = (d, items) => (several && items.length
-    ? [{ kind: 'label', text: `Station n° ${d.sta}` }, ...items]
-    : items);
 
-  const section = (status, pick, title) => {
-    let count = 0;
-    const items = entries.flatMap(({ kind, d }) => {
-      const picked = pick(kind, d);
-      if (!picked) return [];
-      count += picked.count;
-      return withStation(d, picked.items);
-    });
-    return items.length ? [{ status, title: title(count), items, collapsible: true }] : [];
-  };
+  // Station entière, ou antennes ajoutées / supprimées, ou émetteurs d'une antenne existante.
+  const whole = (list, a, side) => list.push({
+    info: antennaInfo(a, side),
+    facts: (a.emr || a.emetteurs || []).map(e => emitterFact(e, e.dt_svc || e.date_service)),
+  });
 
-  const wholeStation = (wanted, status) => (kind, d) => {
-    if (kind !== wanted) return null;
-    const ants = d.ant || d.antennes || [];
-    return {
-      count: ants.length,
-      items: ants.length
-        ? ants.map(a => antennaItem(a, status))
-        : [{ kind: 'text', text: `Station n° ${d.sta} : aucune antenne détaillée` }],
-    };
-  };
-  const antennas = (key, make) => (kind, d) => (kind === 'mod' && d[key]?.length
-    ? { count: d[key].length, items: d[key].map(make) }
-    : null);
-  const fields = (kind, d) => {
-    if (kind !== 'mod') return null;
-    const items = diffItems(d.diff);
-    return { count: items.length, items };
-  };
-  const ants = n => `${n} ${plural(n, 'antenne')}`;
-
-  // Une ligne par couple système + date, même si plusieurs antennes sont concernées.
-  const switched = (test, label) => (kind, d) => {
-    if (kind !== 'mod') return null;
-    const found = new Map();
-    d['ant~'].forEach(a => a['emr~'].filter(test).forEach(e =>
-      found.set(`${e.sys}|${e.on}`, { kind: 'emitter', sys: e.sys, date: e.on || '' })));
-    const items = sortSys([...new Set([...found.values()].map(i => i.sys))])
-      .flatMap(sys => [...found.values()].filter(i => i.sys === sys));
-    if (label === 'on' && d.activation) {
-      items.push({ kind: 'text', text: `Station mise en service le ${formatDate(d.activation)}` });
+  entries.forEach(({ kind, d }) => {
+    if (kind !== 'mod') {
+      const ants = d.ant || d.antennes || [];
+      ants.forEach(a => whole(kind === 'add' ? added : removed, a, kind === 'add' ? 1 : 0));
+      if (!ants.length) {
+        (kind === 'add' ? bareAdded : bareRemoved).push({ kind: 'text', text: `Station n° ${d.sta} : aucune antenne détaillée` });
+      }
+      return;
     }
-    return { count: items.length, items };
-  };
-  const systems = (kindTest) => {
-    const names = entries.flatMap(({ kind, d }) => (kind === 'mod'
-      ? d['ant~'].flatMap(a => a['emr~'].filter(kindTest).map(e => e.sys))
-      : []));
-    const list = sortSys([...new Set(names)]).join(', ');
-    return list ? ` : ${list}` : '';
-  };
-  const changedAntennas = (kind, d) => {
-    if (kind !== 'mod') return null;
-    const list = d['ant~'].filter(hasAntennaDetail);
-    return { count: list.length, items: list.map(modifiedAntennaItem) };
+    (d['ant+'] || []).forEach(a => whole(added, a, 1));
+    (d['ant-'] || []).forEach(a => whole(removed, a, 0));
+    (d['ant~'] || []).forEach(a => {
+      const record = (list, side, emitters, date) => {
+        if (emitters.length) {
+          list.push({ info: antennaInfo(a, side), facts: emitters.map(e => emitterFact(e, date(e))) });
+        }
+      };
+      record(added, 1, a['emr+'] || [], e => e.dt_svc);
+      record(removed, 0, a['emr-'] || [], e => e.dt_svc);
+      record(on, 1, (a['emr~'] || []).filter(e => e.on), e => e.on);
+      record(off, 0, (a['emr~'] || []).filter(e => e.off), e => e.off);
+      const facts = modificationFacts(a);
+      if (facts.length) modified.push({ info: antennaInfo(a, 1), facts });
+    });
+    const items = diffItems(d.diff);
+    if (items.length && several) fields.push({ kind: 'label', text: `Station n° ${d.sta}` });
+    fields.push(...items);
+    if (d.activation) activations.push({ kind: 'text', text: `Station mise en service le ${formatDate(d.activation)}` });
+  });
+
+  // Titre identique pour toutes les actions : « symbole Action : technos ».
+  const section = (status, symbol, label, items, groups = items) => {
+    if (!items.length) return [];
+    const systems = sortSys([...new Set(groups.flatMap(g => g.systems || []))]).join(', ');
+    return [{ status, title: `${symbol} ${label}${systems ? ` : ${systems}` : ''}`, items, collapsible: true }];
   };
 
+  const activated = groupAntennas(on, 'added', 'Activé le');
   return [
-    ...section('added', switched(e => e.on, 'on'), () => `Activation${systems(e => e.on)}`),
-    ...section('deleted', switched(e => e.off, 'off'), () => `Extinction${systems(e => e.off)}`),
-    ...section('added', wholeStation('add', 'added'), n => `+ Ajout de station (${ants(n)})`),
-    ...section('deleted', wholeStation('del', 'deleted'), n => `- Suppression de station (${ants(n)})`),
-    ...section('modified', fields, n => `~ ${n} ${plural(n, 'champ')} ${plural(n, 'modifié')}`),
-    ...section('added', antennas('ant+', a => antennaItem(a, 'added')), n => `+ ${ants(n)} ${plural(n, 'ajoutée')}`),
-    ...section('deleted', antennas('ant-', a => antennaItem(a, 'deleted')), n => `- ${ants(n)} ${plural(n, 'supprimée')}`),
-    ...section('modified', changedAntennas, n => `~ ${ants(n)} ${plural(n, 'modifiée')}`),
+    ...section('added', '+', 'Ajout', [...groupAntennas(added, 'added', 'En service le'), ...bareAdded]),
+    ...section('added', '✓', 'Activation', [...activated, ...unique(activations)], activated),
+    ...section('deleted', '✕', 'Extinction', groupAntennas(off, 'deleted', 'Éteint le')),
+    ...section('deleted', '−', 'Suppression', [...groupAntennas(removed, 'deleted', 'En service depuis le'), ...bareRemoved]),
+    ...section('modified', '~', 'Modification', groupAntennas(modified, 'modified', 'Date')),
+    ...section('modified', '~', 'Support', fields),
   ];
 }
 
@@ -245,6 +259,7 @@ export function mensuModel(entries) {
       id: stations.length > 1 ? `${d.sta} (+${stations.length - 1})` : d.sta,
       supportId: d.sup,   // active Carte-FH et le partage
       operator,
+      operatorLabel: operatorConfig(operator).id === 'misc' && operator ? operator : undefined,
       address: [d.adr || d.adresse, d.lieu && `(${d.lieu})`, d.cp || d.code_postal].filter(Boolean).join(' ') || 'Adresse non renseignée',
       lat: d.lat, lon: d.lon,
       type: d.nat || d.nature,

@@ -10,6 +10,7 @@
 //     id,                 // identifiant affiché
 //     supportId?,         // identifiant SUP ANFR (carte-fh, partage) — absent si inconnu
 //     operator,           // exploitant (clé de CONFIG.operators, sinon MISC)
+//     operatorLabel?,     // nom de l'exploitant écrit dans le bandeau
 //     address, lat, lon,
 //     type?, height?, owner?,         // pied de popup
 //     details?: [[label, valeur]],    // bloc repliable « Détails du support »
@@ -23,9 +24,9 @@
 //   { kind:'text', text, note? }
 //   { kind:'diff', label, old, new?, hint? }          // new absent → « ancienne valeur » seule
 //   { kind:'label', text, status? }
-//   { kind:'bands', bands:[{from,to,unit}] }
-//   { kind:'emitter', status?, sys, date?, bands?, children? }
-//   { kind:'antenna', status?, id, meta:[…], systems:[…], children? }
+//   { kind:'bands', bands:[{from,to,unit}], status?, sys? }
+//   { kind:'group', status, type, omni, azimuths:[angle], systems:[…],
+//     emitters:[{sys,bands,dates}], dateLabel, changes:[diff|bands], specs:[…] }
 //   { kind:'azimuth-change', changes:[{frequency, oldValue, newValue}] }
 //   { kind:'azimuth-list', title, entries:[{label, value}] }
 
@@ -100,6 +101,35 @@ function renderItems(items = []) {
     : items.map(renderItem).join('');
 }
 
+function renderChange(c) {
+  const sys = c.sys ? `${techChip(c.sys)} ` : '';
+  if (c.kind !== 'bands') return `<div class="change-row">${sys}${renderDiff(c)}</div>`;
+  const label = c.status === 'added' ? '+ Bandes' : '− Bandes';
+  return `<div class="change-row">${sys}<span class="label-sm ${esc(c.status)}">${label}</span>${renderBands(c.bands)}</div>`;
+}
+
+/** Antennes de même type portant les mêmes technos : replié sur « type · azimuts · technos ». */
+function renderGroup(g) {
+  const direction = g.omni ? 'Non directif'
+    : g.azimuths.length ? `Az. ${g.azimuths.map(a => `${a}°`).join(' · ')}` : 'Azimut non renseigné';
+  const chips = g.systems.map(techChip).join(' ');
+  const head = `<span class="ant-title">${esc(g.type)} · ${esc(direction)}</span>` +
+    (chips ? `<span class="ant-systems">${chips}</span>` : '');
+
+  // En modification, les bandes actuelles ne sont pas connues : seuls les changements comptent.
+  const body = g.changes.map(renderChange).join('') +
+    g.emitters.map(e => `<div class="emr-block">
+        <div class="emr-title">${techChip(e.sys)}${e.dates.length ? `<span class="emr-date">${esc(g.dateLabel)} ${esc(e.dates.map(formatDate).join(', '))}</span>` : ''}</div>
+        ${renderBands(e.bands)}
+      </div>`).join('') +
+    (g.specs.length ? `<div class="ant-meta">${esc(g.specs.join(' · '))}</div>` : '');
+
+  const cls = cx('ant-block', g.status);
+  return body
+    ? `<details class="${cls}"><summary>${head}</summary>${body}</details>`
+    : `<div class="${cls}">${head}</div>`;
+}
+
 function renderItem(it) {
   switch (it.kind) {
     case 'text':
@@ -110,19 +140,8 @@ function renderItem(it) {
       return `<div class="${cx('label-sm', it.status)}">${esc(it.text)}</div>`;
     case 'bands':
       return renderBands(it.bands);
-    case 'emitter':
-      return `<div class="${cx('emr-block', it.status)}">
-        <div class="emr-title">${it.sys ? techChip(it.sys) : ''}${it.date ? `<span class="emr-date">${esc(formatDate(it.date))}</span>` : ''}</div>
-        ${renderBands(it.bands)}${renderItems(it.children)}
-      </div>`;
-    case 'antenna': {
-      const sys = it.systems?.length ? `<div class="ant-systems">${sortSys(it.systems).map(techChip).join(' ')}</div>` : '';
-      return `<div class="${cx('ant-block', it.status)}">
-        <div class="ant-title">Antenne ${esc(it.id)}</div>
-        ${it.meta?.length ? `<div class="ant-meta">${esc(it.meta.join(' · '))}</div>` : ''}
-        ${sys}${renderItems(it.children)}
-      </div>`;
-    }
+    case 'group':
+      return renderGroup(it);
     case 'azimuth-change':
       return renderAzimuthChange(it.changes);
     case 'azimuth-list':
@@ -155,6 +174,7 @@ function bandeau(sp) {
   const link = `https://data.anfr.fr/visualisation/map/?id=observatoire_2g_3g_4g&location=17,${sp.lat},${sp.lon}`;
   const color = CONFIG.operators[sp.operator]?.color || '#000000';
   return `<div class="bandeau" style="background-color:${color};">
+      ${sp.operatorLabel ? `<span class="bandeau-exploitant">${esc(sp.operatorLabel)}</span>` : ''}
       <a href="${link}" target="_blank" rel="noopener">${esc(sp.idLabel)}${esc(sp.id)}</a>
     </div>`;
 }

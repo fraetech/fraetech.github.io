@@ -27,6 +27,8 @@ html, body { height: 100%; font-size: 13px; }
 .dot-del { background: #e74c3c; }
 .dot-mod { background: #f39c12; }
 
+.legend-azimuth { width: 28px; height: 28px; flex-shrink: 0; }
+
 .sys-chip {
   display: inline-block; padding: 1px 7px; border-radius: 10px;
   font-size: 11px; background: #e8f0fe; color: #1a56db;
@@ -47,6 +49,9 @@ html, body { height: 100%; font-size: 13px; }
 
 /* Seule l'icône est cliquable, pas le carré de 120 px qui porte les azimuts */
 .leaflet-marker-icon.antenna-marker.leaflet-interactive { pointer-events: none; }
+
+.antenna-marker .azimut-secteur { fill-opacity: 0.3; stroke-opacity: 0.85; }
+.antenna-marker .azimut-fleche { stroke-width: 2.8; }
 
 /* Hauteur du popup bornée, blocs par action repliables */
 .popup--wide .leaflet-popup-content { max-height: min(460px, 60vh); overflow-y: auto; }

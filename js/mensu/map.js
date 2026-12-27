@@ -87,7 +87,11 @@ function iconUrl(site) {
 
 function makeIcon(site) {
   const overlay = showAzimuths
-    ? azimuthSvg(mensuAzimuthStates(site.entries), { operator: site.operator, variant: 'overlay' })
+    ? azimuthSvg(mensuAzimuthStates(site.entries), {
+      operator: site.operator,
+      variant: 'overlay',
+      unchangedFade: 0.25,
+    })
     : '';
   return L.divIcon({
     className: 'antenna-marker',

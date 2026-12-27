@@ -1,4 +1,8 @@
+let updateReloadScheduled = false;
+
 function showUpdateNotification() {
+  if (updateReloadScheduled) return;
+  updateReloadScheduled = true;
   const notification = document.createElement('div');
   notification.className = 'notification notification-success';
   notification.textContent = 'Une nouvelle version est disponible, actualisation en cours...';
@@ -28,20 +32,30 @@ function registerServiceWorker() {
   });
   window.showUpdateNotification = showUpdateNotification;
 
+  const watchedWorkers = new WeakSet();
+  let updateNotified = false;
+  const watchInstallingWorker = (worker, registration) => {
+    if (!worker || watchedWorkers.has(worker)) return;
+    watchedWorkers.add(worker);
+    const checkState = () => {
+      if (worker.state !== 'installed' || !navigator.serviceWorker.controller || updateNotified) return;
+      updateNotified = true;
+      navigator.serviceWorker.controller.postMessage({ type: 'UPDATE_DETECTED' });
+      resolveUpdateAvailable({ registration, isUpdateAvailable: true });
+      showUpdateNotification();
+    };
+    worker.addEventListener('statechange', checkState);
+    checkState();
+  };
+
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+  navigator.serviceWorker.register(`/service-worker.js?v=${encodeURIComponent(self.APP_VERSION)}`, { scope: '/' })
     .then(registration => {
       console.log('SW registered successfully');
       registration.addEventListener('updatefound', () => {
-        const newWorker = registration.installing;
-        if (!newWorker) return;
-        newWorker.addEventListener('statechange', () => {
-          if (newWorker.state !== 'installed' || !navigator.serviceWorker.controller) return;
-          navigator.serviceWorker.controller.postMessage({ type: 'UPDATE_DETECTED' });
-          resolveUpdateAvailable({ registration, isUpdateAvailable: true });
-          showUpdateNotification();
-        });
+        watchInstallingWorker(registration.installing, registration);
       });
+      watchInstallingWorker(registration.installing, registration);
     })
     .catch(error => console.error('SW registration failed:', error));
 
@@ -51,6 +65,7 @@ function registerServiceWorker() {
       controlled = true;
       return;
     }
+    if (updateReloadScheduled) return;
     window.location.reload();
   });
 }

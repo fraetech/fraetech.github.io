@@ -63,19 +63,21 @@ export function statesFromSets(before, after, others = []) {
   }));
 }
 
-function colorFor(state, operatorColor) {
-  return AZ_COLORS[state] || (state === 'unchanged' ? lightenColor(operatorColor) : operatorColor);
+function colorFor(state, operatorColor, unchangedFade) {
+  return AZ_COLORS[state] || (state === 'unchanged'
+    ? lightenColor(operatorColor, unchangedFade)
+    : operatorColor);
 }
 
 /**
  * @param {{angle:number|null,state:string,shape?:'sector'|'beam'|'omni'}[]} states
  *   shape 'omni' (angle null) : cercle complet, en pointillés si supprimé
  *   shape 'beam' (faisceau étroit, ex. parabole FH) : flèche seule, sans secteur
- * @param {{operator?:string, variant?:'overlay'|'diagram'}} opts
+ * @param {{operator?:string, variant?:'overlay'|'diagram', unchangedFade?:number}} opts
  *   overlay : posé sous l'icône du marqueur (décoratif, avec flèches et libellés)
  *   diagram : dans le popup (role=img, légende textuelle fournie à part)
  */
-export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
+export function azimuthSvg(states, { operator, variant = 'overlay', unchangedFade = 0.55 } = {}) {
   if (!states?.length) return '';
   const size = 120, c = size / 2, r = 47;
   const opColor = CONFIG.operators[operator]?.color || '#718096';
@@ -106,7 +108,7 @@ export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
 
   const labelled = new Set();
   states.forEach(({ angle, state, shape }) => {
-    const color = colorFor(state, opColor);
+    const color = colorFor(state, opColor, unchangedFade);
     if (shape === 'omni') {
       const dash = state === 'removed' ? ' stroke-dasharray="4 3"' : '';
       sectors.push(`<circle class="azimut-secteur" cx="${c}" cy="${c}" r="34" fill="${color}" stroke="${color}"${dash}/>`);
@@ -135,10 +137,10 @@ export function azimuthSvg(states, { operator, variant = 'overlay' } = {}) {
 }
 
 /** Légende textuelle (la couleur seule ne porte jamais l'information). */
-export function azimuthLegend(states, operator) {
+export function azimuthLegend(states, operator, unchangedFade = 0.55) {
   const opColor = CONFIG.operators[operator]?.color || '#718096';
   return states.map(({ angle, state }) => {
     const note = AZ_LABELS[state];
-    return `<span class="azimut-legende"><i style="background:${colorFor(state, opColor)}"></i>${angle}°${note ? ` (${note})` : ''}</span>`;
+    return `<span class="azimut-legende"><i style="background:${colorFor(state, opColor, unchangedFade)}"></i>${angle}°${note ? ` (${note})` : ''}</span>`;
   }).join('');
 }

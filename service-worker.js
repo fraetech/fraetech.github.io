@@ -13,6 +13,7 @@ const URLS_TO_CACHE = [
   '/mensu/',
   '/mensu/index.html',
   '/mensu/historique.html',
+  '/aide.html',
   '/historique.html',
   '/mentions-legales.html',
   '/manifest.json',
@@ -51,7 +52,6 @@ const URLS_TO_CACHE = [
   '/js/shared/popup.js',
   '/js/shared/serviceWorker.js',
   '/js/shared/appShell.js',
-  '/js/version.js',
   '/css/googlefont/css2.css',
   '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlU-YpnLl.woff2',
   '/css/googlefont/woff2/ahcfv8qz1zt6hCC5G4F_P4ASlUWYpnLl.woff2',
@@ -164,6 +164,22 @@ self.addEventListener('fetch', event => {
   const isAppDataPath = url.origin === self.location.origin && url.pathname.startsWith('/files/');
   const isDataFile = /\.(?:csv|json|txt)$/i.test(url.pathname);
   if (isAppDataPath || isDataFile) {
+    return;
+  }
+
+  // The version must be fresh on every visit so the page can request the matching worker.
+  if (url.origin === self.location.origin && url.pathname === '/js/version.js') {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response.ok) {
+          return caches.open(STATIC_CACHE).then(cache => {
+            cache.put(event.request, response.clone());
+            return response;
+          });
+        }
+        return caches.match(event.request).then(cached => cached || response);
+      }).catch(() => caches.match(event.request))
+    );
     return;
   }
   

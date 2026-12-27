@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>C'est quoi ce binz, Fraetech ?</title>
+<meta name="description" content="Comprendre les cartes hebdomadaires et mensuelles des mises à jour ANFR.">
+<script>
+try {
+  const theme = localStorage.getItem('theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+} catch (error) {}
+</script>
+<style>
+:root {
+  --bg: #fdfdfb; --fg: #151515; --muted: #666; --link: #0645ad;
+  --visited: #6b3fa0; --line: #151515; --soft: #cfcfc8; --panel: #f2f2ec; --hl: #fff3a8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0e0e; --fg: #d6d6d6; --muted: #8a8a8a; --link: #6ea8fe;
+    --visited: #b79cf0; --line: #5a5a5a; --soft: #2c2c2c; --panel: #161616; --hl: #3a3410;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0e0e; --fg: #d6d6d6; --muted: #8a8a8a; --link: #6ea8fe;
+  --visited: #b79cf0; --line: #5a5a5a; --soft: #2c2c2c; --panel: #161616; --hl: #3a3410;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { font-size: clamp(15px, calc(8px + 0.55vw), 24px); }
+body {
+  margin: 0; padding: 0 clamp(16px, 3vw, 4rem) 40px; background: var(--bg); color: var(--fg);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  line-height: 1.5; overflow-wrap: anywhere;
+}
+a { color: var(--link); text-decoration: underline; }
+a:visited { color: var(--visited); }
+a:hover, summary:hover { background: var(--hl); color: var(--fg); }
+.wrap { width: 100%; max-width: 120rem; margin: 0 auto; }
+.top {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 6px 20px; padding: 14px 0 8px; border-bottom: 2px solid var(--line);
+}
+.brand { font-weight: bold; font-size: 1.1rem; }
+.brand a, .brand a:visited { color: var(--fg); text-decoration: none; }
+.brand .slash { color: var(--muted); }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+h1 { font-size: 1.25rem; margin: 22px 0 4px; }
+.lead { margin: 0 0 20px; color: var(--muted); }
+.panel { margin: 12px 0; border: 1px solid var(--line); background: var(--panel); }
+.panel > header {
+  background: var(--fg); color: var(--bg); padding: 4px 10px; font-weight: bold;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+.body { padding: 8px 10px 10px; }
+.body h2 { font-size: 1rem; margin: 10px 0 4px; }
+.body h2:first-child { margin-top: 0; }
+.body p { margin: 0 0 8px; }
+.body ul { margin: 0 0 8px; padding-left: 2.2ch; }
+.body li { margin: 3px 0; }
+.tag { font-weight: bold; }
+footer { margin-top: 30px; padding-top: 8px; border-top: 1px solid var(--soft); color: var(--muted); font-size: .85rem; }
+a:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; background: var(--hl); color: var(--fg); }
+@media (max-width: 800px) {
+  html { font-size: 16px; }
+  .top nav { gap: 4px 14px; }
+  .top nav a { padding: 6px 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><a href="/">fraetech.github.io</a><span class="slash"> / </span>aide</div>
+  <nav aria-label="Navigation principale">
+    <a href="/">Carte hebdomadaire</a>
+    <a href="/mensu/">Carte mensuelle</a>
+    <a href="/historique">Historique hebdomadaire</a>
+    <a href="/mensu/historique">Historique mensuel</a>
+  </nav>
+</header>
+<main>
+  <h1>C'est quoi ce binz, Fraetech ?</h1>
+  <p class="lead">Je vais essayer d'éclairer votre lanterne rapidement...</p>
+
+  <section class="panel" aria-labelledby="hebdo-title">
+    <header id="hebdo-title">Les MAJ dites "hebdomadaires" (ou hebdo…)</header>
+    <div class="body">
+      <p>Les MAJ « hebdo » sont basées sur le jeu de données « <a href="https://www.data.gouv.fr/datasets/donnees-sur-les-reseaux-mobiles">Réseaux mobiles</a> » de l'ANFR, c'est-à-dire que ce jeu ne couvre que les réseaux mobiles (2G à 5G). Il est mis à jour toutes les semaines (généralement le jeudi après-midi).</p>
+      <p>À partir de ce jeu de données, je génère trois cartes différentes :</p>
+      <ul>
+        <li>La carte « hebdomadaire » : une par semaine, qui montre les changements entre deux mises à jour successives de l'ANFR.</li>
+        <li>La carte « quadri-hebdomadaire » : une par mois, qui correspond plus ou moins à l'agrégation de 4 cartes « hebdomadaires ».</li>
+        <li>La carte « duodéca-hebdomadaire » : une par trimestre, qui correspond plus ou moins à l'agrégation de 12 cartes « hebdomadaires ».</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="mensu-title">
+    <header id="mensu-title">Les MAJ dites « mensuelles » (ou mensu…)</header>
+    <div class="body">
+      <p>Les MAJ « mensu » sont basées sur le jeu de données « <a href="https://www.data.gouv.fr/datasets/donnees-sur-les-installations-radioelectriques-de-plus-de-5-watts-1">Installations radioélectriques de plus de 5 W</a> » de l'ANFR. Il ratisse ainsi beaucoup plus large que son petit collègue des réseaux mobiles. Les réseaux mobiles sont également inclus dans ce jeu de données. Dans ces MAJ-là, vous trouverez de la radio, de la télévision, des réseaux privés et d'autres joyeusetés qui émettent manifestement à plus de 5 W sur notre territoire.</p>
+      <p>Actuellement, je ne génère qu'une seule carte (une par mois) qui fait la comparaison entre les données du mois n-1 et les données du mois n.</p>
+      <p>À terme, on pourrait imaginer générer des cartes qui agrègent plusieurs mois. Je n'en vois pas vraiment l'intérêt pour le moment, mais si on me le demande, je le ferai !</p>
+      <p><strong>ATTENTION :</strong> ne pas confondre les MAJ « quadri-hebdomadaires » (basées sur les données hebdo de l'ANFR) et les MAJ « mensuelles » (basées sur les données des installations de plus de 5 W de l'ANFR), même si les deux ont une période d'un mois.</p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="sources-title">
+    <header id="sources-title">À garder en tête</header>
+    <div class="body">
+      <ul>
+        <li>Les cartes reflètent les déclarations présentes dans les données ANFR, elles ne constituent pas un relevé en temps réel de ce qui émet effectivement. Certains opérateurs (dont je tairai les noms) font des déclarations alambiquées qui ne correspondent pas toujours à la réalité.</li>
+        <li>Les périodes et les périmètres diffèrent : un même site peut apparaître sur une carte et pas sur l’autre sans qu’il y ait contradiction.</li>
+        <li>Comme toujours, si vous avez des questions, des remarques ou que sais-je, envoyez-moi un mail ou passez sur GitHub !</li>
+        <li>C'est aussi (et surtout !) grâce à vos récriminations que j'améliore les petites cartes :D</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer><a href="/">← Retour à la carte hebdomadaire</a></footer>
+</div>
+</body>
+</html>
